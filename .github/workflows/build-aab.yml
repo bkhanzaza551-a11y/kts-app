@@ -45,10 +45,18 @@ jobs:
           mkdir -p /tmp/aab_check
           unzip -q -o android/app/build/outputs/bundle/release/app-release.aab "base/lib/*/*.so" -d /tmp/aab_check || true
           echo "Checking .so LOAD segment alignments:"
+          FAILED=0
           for f in $(find /tmp/aab_check -name "*.so"); do
-            align=$(objdump -p "$f" | awk '/LOAD/ {print $NF}' | head -n 1)
+            align=$(objdump -p "$f" | awk '/LOAD/ {print $NF}' | sort -u | tr '\n' ' ')
             echo "$f -> $align"
+            if echo "$align" | grep -qE "2\*\*12|2\*\*13|0x1000|0x2000"; then
+              echo "ERROR: $f is NOT 16 KB aligned!"
+              FAILED=1
+            fi
           done
+          if [ "$FAILED" -eq 1 ]; then
+            exit 1
+          fi
 
       - name: Upload AAB Artifact
         uses: actions/upload-artifact@v4
