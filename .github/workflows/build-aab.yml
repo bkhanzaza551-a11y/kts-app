@@ -44,9 +44,9 @@ jobs:
         run: |
           mkdir -p /tmp/aab_check
           unzip -q -o android/app/build/outputs/bundle/release/app-release.aab "base/lib/*/*.so" -d /tmp/aab_check || true
-          echo "Checking .so LOAD segment alignments:"
+          echo "Checking 64-bit .so LOAD segment alignments (arm64-v8a & x86_64):"
           FAILED=0
-          for f in $(find /tmp/aab_check -name "*.so"); do
+          for f in $(find /tmp/aab_check/base/lib/arm64-v8a /tmp/aab_check/base/lib/x86_64 -name "*.so" 2>/dev/null); do
             align=$(objdump -p "$f" | awk '/LOAD/ {print $NF}' | sort -u | tr '\n' ' ')
             echo "$f -> $align"
             if echo "$align" | grep -qE "2\*\*12|2\*\*13|0x1000|0x2000"; then
