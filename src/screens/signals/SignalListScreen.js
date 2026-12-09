@@ -160,6 +160,11 @@ export const SignalListScreen = ({ navigation }) => {
 
   const renderHeader = () => (
     <View style={styles.catContainer}>
+      {error && items.length > 0 && (
+        <TouchableOpacity onPress={onRefresh} style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+          <Text style={{ color: COLORS.orange }}>Could not refresh signals. Showing previously loaded data. Tap to retry.</Text>
+        </TouchableOpacity>
+      )}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catList}>
         <TouchableOpacity 
           style={[styles.catChip, !selectedCategory && styles.catChipActive]}
