@@ -51,7 +51,7 @@ jobs:
           test -n "$MYAPP_UPLOAD_KEY_ALIAS" || { echo "ANDROID_UPLOAD_KEY_ALIAS secret is missing"; exit 1; }
           test -n "$MYAPP_UPLOAD_KEY_PASSWORD" || { echo "ANDROID_UPLOAD_KEY_PASSWORD secret is missing"; exit 1; }
           cd android
-          ./gradlew bundleRelease --no-daemon
+          ./gradlew bundleRelease --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=768m"
 
       - name: Verify 16 KB ELF Alignment
         run: |
