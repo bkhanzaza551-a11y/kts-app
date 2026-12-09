@@ -25,35 +25,36 @@ const COLORS = {
 
 export const SignalListScreen = ({ navigation }) => {
   const dispatch = useDispatch();
-  const { items, categories, isLoading, page, lastPage } = useSelector(s => s.signals);
+  const { items, categories, isLoading, page, lastPage, error } = useSelector(s => s.signals);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const { formatAmount } = useCurrency();
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    dispatch(clearSignals());
-    dispatch(fetchSignals({ page: 1 }));
     dispatch(fetchCategories());
   }, [dispatch]);
 
+  useEffect(() => {
+    dispatch(clearSignals());
+    dispatch(fetchSignals({ page: 1, ...(selectedCategory ? { category_id: selectedCategory } : {}) }));
+  }, [dispatch, selectedCategory]);
+
   const loadMore = () => { 
     // Fix: Prevent endless loop on empty list by checking items.length > 0
-    if (!isLoading && page < lastPage && items.length > 0) {
-      dispatch(fetchSignals({ page: page })); 
+    if (!isLoading && page > 1 && page <= lastPage && items.length > 0) {
+      dispatch(fetchSignals({ page, ...(selectedCategory ? { category_id: selectedCategory } : {}) }));
     }
   };
   
   const onRefresh = async () => { 
     setRefreshing(true); 
-    await dispatch(clearSignals()); 
-    dispatch(fetchSignals({ page: 1 })); 
+    dispatch(clearSignals());
+    await dispatch(fetchSignals({ page: 1, ...(selectedCategory ? { category_id: selectedCategory } : {}) }));
     setRefreshing(false); 
   };
 
-  const filteredItems = selectedCategory
-    ? items.filter(s => s.categories?.some(c => c.id === selectedCategory))
-    : items;
+  const filteredItems = items;
 
   const cleanTitle = (item) => {
     if (!item.title) return `${formatSymbol(item.symbol)} Setup`;
@@ -94,7 +95,7 @@ export const SignalListScreen = ({ navigation }) => {
                 {cleanTitle(item)}
               </Text>
               <Text style={styles.cardTime}>
-                {item.created_at ? new Date(item.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Just now'}
+                {item.published_at ? `${new Date(item.published_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} (local)` : 'Recently'}
               </Text>
             </View>
           </View>
@@ -207,6 +208,17 @@ export const SignalListScreen = ({ navigation }) => {
         </View>
       );
     }
+    if (error) {
+      return (
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyTitle}>Signals unavailable</Text>
+          <Text style={styles.emptyDesc}>Check your connection and try again.</Text>
+          <TouchableOpacity onPress={onRefresh} style={{ marginTop: 18 }}>
+            <Text style={{ color: COLORS.gold, fontWeight: '700' }}>Try again</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
     return (
       <View style={styles.emptyContainer}>
         <View style={styles.emptyIconBg}>
@@ -227,7 +239,7 @@ export const SignalListScreen = ({ navigation }) => {
     <AnimatedScreen style={styles.container}>
       <View style={[styles.header, { paddingTop: insets.top + 15 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="chart-line-variant" size={24} color={COLORS.gold} /><Text style={styles.headerTitle}>Market Signals</Text></View>
-        <Text style={styles.headerSub}>{filteredItems.length} active setups</Text>
+        <Text style={styles.headerSub}>{filteredItems.length} signals shown</Text>
       </View>
 
       <FlatList

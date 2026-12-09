@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useLayoutEffect } from 'react';
+import React, { useState, useLayoutEffect } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Dimensions } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { WebView } from 'react-native-webview';
@@ -17,6 +18,8 @@ export const SignalDetailScreen = ({ route, navigation }) => {
   const [signal, setSignal] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [chartLoading, setChartLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [retryCount, setRetryCount] = useState(0);
   const { formatAmount } = useCurrency();
   const insets = useSafeAreaInsets();
 
@@ -24,22 +27,46 @@ export const SignalDetailScreen = ({ route, navigation }) => {
     navigation.setOptions({ headerShown: false });
   }, [navigation]);
 
-  useEffect(() => {
+  useFocusEffect(React.useCallback(() => {
     let isMounted = true;
     const fetchSignalDetail = async () => {
       setIsLoading(true);
+      setLoadError(null);
       try {
-        const response = await client.get(`/signals/${signalId}`);
+        const response = await client.get(`/signals/${signalId}`, {
+          params: retryCount ? { refresh: retryCount } : undefined,
+        });
         if (isMounted) setSignal(response.data.data);
       } catch (e) {
-        console.log('Error fetching signal:', e);
+        if (isMounted) {
+          setSignal(null);
+          setLoadError(e.response?.status === 404 ? 'This signal is no longer available.' : 'Could not load this signal. Check your connection and try again.');
+        }
       } finally {
         if (isMounted) setIsLoading(false);
       }
     };
     fetchSignalDetail();
     return () => { isMounted = false; };
-  }, [signalId]);
+  }, [signalId, retryCount]));
+
+  if (!isLoading && !signal) {
+    return (
+      <View style={[styles.container, { paddingTop: insets.top }]}>
+        <View style={styles.navbar}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <Icon name="arrow-left" size={24} color={COLORS.white} />
+          </TouchableOpacity>
+        </View>
+        <View style={{ padding: 24, alignItems: 'center' }}>
+          <Text style={{ color: COLORS.white, textAlign: 'center', marginBottom: 16 }}>{loadError}</Text>
+          <TouchableOpacity onPress={() => setRetryCount(count => count + 1)}>
+            <Text style={{ color: COLORS.gold, fontWeight: '700' }}>Try again</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
 
   if (isLoading || !signal) {
     return (
@@ -152,7 +179,7 @@ export const SignalDetailScreen = ({ route, navigation }) => {
           <View style={styles.dateRow}>
             <Icon name="clock-outline" size={14} color={COLORS.grey} />
             <Text style={styles.timeText}>
-              Published: {signal.published_at ? new Date(signal.published_at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : 'Recently'}
+              Published: {signal.published_at ? `${new Date(signal.published_at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })} (local time)` : 'Recently'}
             </Text>
           </View>
         </View>
