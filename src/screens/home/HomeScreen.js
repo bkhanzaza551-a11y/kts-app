@@ -19,7 +19,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 import { fetchNotifications, fetchUnreadCount } from '../../store/notificationSlice';
 import { fetchLatest } from '../../store/signalSlice';
-import { fetchBot, toggleAutoTrade } from '../../store/botSlice';
+import { fetchBot } from '../../store/botSlice';
 import { SPACING } from '../../theme/spacing';
 import { CurrencySwitcher } from '../../components/common/CurrencySwitcher';
 import { SideMenu } from '../../components/common/SideMenu';
@@ -31,40 +31,12 @@ import { triggerHaptic } from '../../utils/haptics';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-// Economic News Events (Breaking Catalysts)
-const ECONOMIC_ALERTS = [
-  {
-    id: 1,
-    tag: 'HIGH IMPACT',
-    tagColor: '#FF3B30',
-    title: 'US Non-Farm Payrolls (NFP) in 2h 45m',
-    sub: 'Expected high volatility on XAU/USD & USD pairs',
-    icon: 'fire',
-  },
-  {
-    id: 2,
-    tag: 'CENTRAL BANK',
-    tagColor: '#FFA000',
-    title: 'FOMC Interest Rate Decision & Speech',
-    sub: 'Key support watch on EUR/USD & Major FX',
-    icon: 'bank',
-  },
-  {
-    id: 3,
-    tag: 'ENERGY & OIL',
-    tagColor: '#00E676',
-    title: 'OPEC+ Crude Production Quotas Report',
-    sub: 'WTI Oil holding technical demand zone at $71.40',
-    icon: 'barrel',
-  },
-];
-
-// Base Market Watch Data
+// Display metadata. Prices and changes are populated only from the live quote request.
 const BASE_MARKETS = [
   {
-    id: 'XAUUSD',
-    symbol: 'XAU/USD',
-    name: 'Gold Spot',
+    id: 'PAXGUSDT',
+    symbol: 'PAXG/USDT',
+    name: 'PAX Gold',
     category: 'metals',
     isHot: true,
     price: 2742.60,
@@ -87,8 +59,8 @@ const BASE_MARKETS = [
   },
   {
     id: 'EURUSD',
-    symbol: 'EUR/USD',
-    name: 'Euro / US Dollar',
+    symbol: 'EUR/USDT',
+    name: 'Euro / Tether',
     category: 'forex',
     isHot: true,
     price: 1.0845,
@@ -99,8 +71,8 @@ const BASE_MARKETS = [
   },
   {
     id: 'GBPUSD',
-    symbol: 'GBP/USD',
-    name: 'British Pound',
+    symbol: 'GBP/USDT',
+    name: 'British Pound / Tether',
     category: 'forex',
     isHot: true,
     price: 1.2980,
@@ -207,6 +179,9 @@ const BASE_MARKETS = [
   },
 ];
 
+const LIVE_QUOTE_IDS = new Set(['BTCUSDT', 'PAXGUSDT', 'EURUSD', 'GBPUSD']);
+const LIVE_MARKET_TEMPLATES = BASE_MARKETS.filter((market) => LIVE_QUOTE_IDS.has(market.id));
+
 export const HomeScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
@@ -226,10 +201,9 @@ export const HomeScreen = ({ navigation }) => {
   // Home Screen Feature States
   const [activeMarketTab, setActiveMarketTab] = useState('hot'); // 'hot', 'gainers', 'losers', 'metals', 'forex'
   const [isBalanceHidden, setIsBalanceHidden] = useState(false);
-  const [activeAlertIdx, setActiveAlertIdx] = useState(0);
-  const [liveMarketList, setLiveMarketList] = useState(BASE_MARKETS);
+  const [liveMarketList, setLiveMarketList] = useState([]);
   const [tickFlashes, setTickFlashes] = useState({}); // { [assetId]: 'up' | 'down' }
-  const [connectionStatus, setConnectionStatus] = useState('live'); // 'live' | 'syncing' | 'offline'
+  const [connectionStatus, setConnectionStatus] = useState('syncing'); // 'live' | 'syncing' | 'offline'
 
   const prevPricesRef = useRef({});
   const pollingIntervalRef = useRef(null);
@@ -246,14 +220,6 @@ export const HomeScreen = ({ navigation }) => {
       ])
     ).start();
   }, [pulseAnim]);
-
-  // Cycle economic alerts
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setActiveAlertIdx((prev) => (prev + 1) % ECONOMIC_ALERTS.length);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, []);
 
   // First-time tour check
   useEffect(() => {
@@ -302,22 +268,16 @@ export const HomeScreen = ({ navigation }) => {
         const eur = data.find((d) => d.symbol === 'EURUSDT');
         const gbp = data.find((d) => d.symbol === 'GBPUSDT');
 
-        setLiveMarketList((prev) =>
-          prev.map((item) => {
+        const resolvedMarkets = LIVE_MARKET_TEMPLATES.map((item) => {
             let updatedPrice = null;
             let updatedChange = null;
 
             if (item.id === 'BTCUSDT' && btc) {
               updatedPrice = Number(btc.lastPrice);
               updatedChange = Number(btc.priceChangePercent);
-            } else if (item.id === 'XAUUSD' && paxg) {
-              // PAXG tracks physical Gold spot 1:1
+            } else if (item.id === 'PAXGUSDT' && paxg) {
               updatedPrice = Number(paxg.lastPrice);
               updatedChange = Number(paxg.priceChangePercent);
-            } else if (item.id === 'XAGUSD' && paxg) {
-              // Silver spot indexed at ~81:1 gold/silver physical ratio
-              updatedPrice = Number((Number(paxg.lastPrice) / 81.25).toFixed(2));
-              updatedChange = Number((Number(paxg.priceChangePercent) * 1.05).toFixed(2));
             } else if (item.id === 'EURUSD' && eur) {
               updatedPrice = Number(eur.lastPrice);
               updatedChange = Number(eur.priceChangePercent);
@@ -339,9 +299,10 @@ export const HomeScreen = ({ navigation }) => {
                 change: updatedChange ?? item.change,
               };
             }
-            return item;
-          })
-        );
+          return null;
+        }).filter(Boolean);
+
+        setLiveMarketList(resolvedMarkets);
 
         if (Object.keys(flashes).length > 0) {
           setTickFlashes(flashes);
@@ -349,7 +310,7 @@ export const HomeScreen = ({ navigation }) => {
             setTickFlashes({});
           }, 700);
         }
-        setConnectionStatus('live');
+        setConnectionStatus(resolvedMarkets.length > 0 ? 'live' : 'offline');
       }
     } catch (e) {
       setConnectionStatus('offline');
@@ -403,11 +364,6 @@ export const HomeScreen = ({ navigation }) => {
     setRefreshing(false);
   }, [dispatch, fetchMarkets]);
 
-  const handleToggleAutoTrade = () => {
-    triggerHaptic('impact');
-    dispatch(toggleAutoTrade());
-  };
-
   // Memoized Filtered Assets for Multi-Window Explorer (Zero redundant re-renders)
   const filteredAssets = useMemo(() => {
     switch (activeMarketTab) {
@@ -425,7 +381,30 @@ export const HomeScreen = ({ navigation }) => {
     }
   }, [activeMarketTab, liveMarketList]);
 
-  const currentAlert = ECONOMIC_ALERTS[activeAlertIdx];
+  const featuredSignal = Array.isArray(latest) ? latest[0] : null;
+  const signalPair = featuredSignal?.pair || featuredSignal?.symbol || 'Market';
+  const signalDirection = featuredSignal?.direction
+    ? String(featuredSignal.direction).toUpperCase()
+    : 'UPDATE';
+  const currentAlert = featuredSignal
+    ? {
+        tag: 'LATEST SIGNAL',
+        tagColor: '#FFD700',
+        title: `${signalPair} · ${signalDirection}`,
+      }
+    : {
+        tag: connectionStatus === 'offline' ? 'OFFLINE' : 'MARKET FEED',
+        tagColor: connectionStatus === 'offline' ? '#FF3B30' : '#38BDF8',
+        title: connectionStatus === 'offline'
+          ? 'Live updates are unavailable. Tap to retry.'
+          : 'Live quotes are syncing. Pull down to refresh.',
+      };
+  const hasEquity = bot?.equity !== null && bot?.equity !== undefined;
+  const netProfit = Number(bot?.net_profit || 0);
+  const hasBotStats = Boolean(bot);
+  const botWinRate = hasBotStats ? `${Number(bot?.win_rate || 0).toFixed(1)}%` : '—';
+  const botTradeCount = hasBotStats ? Number(bot?.total_trades || 0).toLocaleString('en-US') : '—';
+  const profitColor = netProfit >= 0 ? '#00E676' : '#FF5252';
 
   // Pure Institutional Quick Actions (NO AI)
   const quickActions = [
@@ -467,10 +446,12 @@ export const HomeScreen = ({ navigation }) => {
               <View style={styles.nameBlock}>
                 <View style={styles.greetingRow}>
                   <Text style={styles.traderGreeting}>Hello, {user?.name?.split(' ')[0] || 'Trader'}</Text>
-                  <View style={styles.verifiedBadge}>
-                    <Icon name="check-decagram" size={12} color="#FFD700" />
-                    <Text style={styles.verifiedText}>PRO</Text>
-                  </View>
+                  {Boolean(user?.is_premium) && (
+                    <View style={styles.verifiedBadge}>
+                      <Icon name="check-decagram" size={12} color="#FFD700" />
+                      <Text style={styles.verifiedText}>PREMIUM</Text>
+                    </View>
+                  )}
                 </View>
                 <View style={styles.sessionRow}>
                   <View style={styles.sessionDot} />
@@ -513,7 +494,7 @@ export const HomeScreen = ({ navigation }) => {
           {/* ============================================================== */}
           <TouchableOpacity
             style={styles.economicAlertBar}
-            onPress={() => navigation.navigate('Notifications')}
+            onPress={() => featuredSignal ? navigation.navigate('Markets') : fetchMarkets()}
             activeOpacity={0.85}
           >
             <View style={[styles.alertTag, { backgroundColor: currentAlert.tagColor + '20' }]}>
@@ -572,45 +553,55 @@ export const HomeScreen = ({ navigation }) => {
                   <Text style={styles.balanceValue}>
                     {isBalanceHidden
                       ? '••••••••••'
-                      : `$${Number(bot?.equity || 25850.0).toLocaleString('en-US', {
-                          minimumFractionDigits: 2,
-                        })}`}
+                      : hasEquity
+                        ? `$${Number(bot.equity).toLocaleString('en-US', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}`
+                        : '—'}
                   </Text>
                 </View>
 
                 <View style={styles.todayPnlBadge}>
-                  <Icon name="arrow-top-right" size={14} color="#00E676" />
-                  <Text style={styles.todayPnlText}>+$342.80 (+1.45%)</Text>
+                  <Icon
+                    name={netProfit >= 0 ? 'arrow-top-right' : 'arrow-bottom-right'}
+                    size={14}
+                    color={profitColor}
+                  />
+                  <Text style={[styles.todayPnlText, { color: profitColor }]}>
+                    {hasBotStats
+                      ? `${netProfit >= 0 ? '+' : '-'}$${Math.abs(netProfit).toLocaleString('en-US', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}`
+                      : '—'}
+                  </Text>
                 </View>
               </View>
 
               {/* 3-Column Performance Stats Grid */}
               <View style={styles.terminalStatsGrid}>
                 <View style={styles.statBox}>
-                  <Text style={styles.statValue}>84.4%</Text>
+                  <Text style={styles.statValue}>{botWinRate}</Text>
                   <Text style={styles.statLabel}>Win Rate</Text>
                 </View>
                 <View style={styles.statDivider} />
                 <View style={styles.statBox}>
-                  <Text style={[styles.statValue, { color: '#00E676' }]}>
-                    {isBalanceHidden ? '••••' : '+$4,500.00'}
-                  </Text>
-                  <Text style={styles.statLabel}>Net Growth</Text>
+                  <Text style={styles.statValue}>{botTradeCount}</Text>
+                  <Text style={styles.statLabel}>Total Trades</Text>
                 </View>
                 <View style={styles.statDivider} />
                 <View style={styles.statBox}>
-                  <Text style={styles.statValue}>10 Pips</Text>
-                  <Text style={styles.statLabel}>Scalper M5</Text>
+                  <Text style={styles.statValue}>
+                    {hasBotStats ? `${Number(bot?.take_profit_pips || 0)} Pips` : '—'}
+                  </Text>
+                  <Text style={styles.statLabel}>Take Profit</Text>
                 </View>
               </View>
 
-              {/* Interactive Bottom Control Dock */}
+              {/* Bot status and terminal navigation */}
               <View style={styles.terminalControlDock}>
-                <TouchableOpacity
-                  style={styles.autoTradeToggleBox}
-                  onPress={handleToggleAutoTrade}
-                  activeOpacity={0.8}
-                >
+                <View style={styles.autoTradeToggleBox}>
                   <View
                     style={[
                       styles.autoTradeIndicator,
@@ -622,7 +613,7 @@ export const HomeScreen = ({ navigation }) => {
                   <Text style={styles.autoTradeLabel}>
                     AUTO-TRADE: {bot?.auto_trade ? 'ACTIVE' : 'STANDBY'}
                   </Text>
-                </TouchableOpacity>
+                </View>
 
                 <TouchableOpacity
                   style={styles.openTerminalActionBtn}
@@ -667,7 +658,7 @@ export const HomeScreen = ({ navigation }) => {
           <View style={styles.sectionHeaderTitleRow}>
             <View style={styles.sectionTitleBlock}>
               <Text style={styles.sectionMainTitle}>Markets Explorer</Text>
-              <Text style={styles.sectionSubTitle}>Live Institutional Feeds & Quotes</Text>
+              <Text style={styles.sectionSubTitle}>Live public market quotes</Text>
             </View>
             <View
               style={[
@@ -693,7 +684,7 @@ export const HomeScreen = ({ navigation }) => {
                 {connectionStatus === 'syncing'
                   ? 'SYNCING'
                   : connectionStatus === 'offline'
-                  ? 'CACHED'
+                  ? 'OFFLINE'
                   : 'LIVE'}
               </Text>
             </View>
@@ -740,6 +731,13 @@ export const HomeScreen = ({ navigation }) => {
 
           {/* Asset Rows List (Memoized) */}
           <View style={styles.marketRowsCard}>
+            {filteredAssets.length === 0 && (
+              <View style={styles.emptySignalBox}>
+                <Icon name="wifi-off" size={32} color="#64748B" />
+                <Text style={styles.emptySignalTitle}>Live Quotes Unavailable</Text>
+                <Text style={styles.emptySignalSub}>Check your connection and pull down to retry.</Text>
+              </View>
+            )}
             {filteredAssets.map((asset, idx) => {
               const isUp = Number(asset.change) >= 0;
               const flash = tickFlashes[asset.id];

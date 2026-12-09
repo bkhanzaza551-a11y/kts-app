@@ -156,7 +156,7 @@ export const ChatMessageScreen = ({ route, navigation }) => {
     } else {
       cooldownAnim.setValue(1);
     }
-  }, [cooldown]);
+  }, [cooldown, cooldownAnim]);
 
   const startCooldown = () => {
     if (cooldownTimer.current) clearInterval(cooldownTimer.current);
@@ -460,7 +460,7 @@ export const ChatMessageScreen = ({ route, navigation }) => {
           <FlatList
             ref={flatListRef}
             data={displayMessages}
-            keyExtractor={(item) => String(item.id || Math.random())}
+            keyExtractor={(item, index) => String(item.id || `message-${index}`)}
             renderItem={renderMessage}
             contentContainerStyle={styles.list}
             showsVerticalScrollIndicator={false}

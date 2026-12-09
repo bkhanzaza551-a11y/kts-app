@@ -6,7 +6,7 @@ import { MainTabNavigator } from './MainTabNavigator';
 import { OnboardingNavigator } from './OnboardingNavigator';
 import { SplashScreen } from '../screens/splash/SplashScreen';
 import { storage } from '../utils/storage';
-import { setToken, setUser } from '../store/authSlice';
+import { loadProfile, setToken, setUser } from '../store/authSlice';
 import { requestNotificationPermission, registerDeviceWithBackend, setupNotificationListeners } from '../services/pushNotification';
 
 export const AppNavigator = () => {
@@ -28,6 +28,10 @@ export const AppNavigator = () => {
         if (token && user) {
           dispatch(setToken(token));
           dispatch(setUser(user));
+          // Render the cached profile immediately, then reconcile with the
+          // server so relaunches reflect app/admin edits without requiring the
+          // user to manually open the Profile screen.
+          dispatch(loadProfile());
         }
       } catch (e) {
         setShowOnboarding(false);
@@ -36,7 +40,7 @@ export const AppNavigator = () => {
     };
     init();
     return () => { if (timer) clearTimeout(timer); };
-  }, []);
+  }, [dispatch]);
 
   // Setup push notifications when logged in
   useEffect(() => {
@@ -54,16 +58,14 @@ export const AppNavigator = () => {
     }
   }, [isLoggedIn]);
 
-  // Setup notification listeners when logged in
-  // NOTE: setupNotificationListeners does not return a cleanup function.
-  // This means listeners persist for the app lifetime, which is acceptable
-  // since they are app-level notification handlers that should always be active.
+  // Setup one listener set after navigation is mounted, including restored sessions.
   useEffect(() => {
     const nav = navRef.current;
-    if (nav && isLoggedIn) {
-      setupNotificationListeners(nav);
+    if (isReady && nav && isLoggedIn) {
+      return setupNotificationListeners(nav);
     }
-  }, [isLoggedIn]);
+    return undefined;
+  }, [isLoggedIn, isReady]);
 
   if (!isReady) return <SplashScreen />;
 

@@ -42,9 +42,8 @@ export const MoreScreen = ({ navigation }) => {
       ]
     },
     { 
-      title: 'Finance & Billing', 
+      title: 'Billing Records',
       items: [
-        { icon: 'crown-outline', iconColor: '#FFD700', label: 'VIP Subscriptions', screen: 'Payments' },
         { icon: 'history', iconColor: '#9E9E9E', label: 'Payment History', screen: 'PaymentHistory' },
       ]
     },
@@ -134,7 +133,7 @@ export const MoreScreen = ({ navigation }) => {
           </View>
         ))}
 
-        <Text style={styles.version}>KTS Markets v1.0.2</Text>
+        <Text style={styles.version}>KTS Markets v1.0.9</Text>
       </ScrollView>
 
       <InteractiveTourGuide

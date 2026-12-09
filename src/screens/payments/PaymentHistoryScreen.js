@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { COLORS } from '../../theme/colors';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { SPACING, RADIUS } from '../../theme/spacing';
@@ -12,10 +12,43 @@ import client from '../../api/client';
 export const PaymentHistoryScreen = () => {
   const [transactions, setTransactions] = React.useState([]);
   const [refreshing, setRefreshing] = React.useState(false);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState('');
   const { formatAmount } = useCurrency();
 
-  const load = () => client.get('/payments/history').then(r => setTransactions(r.data.data?.data || r.data.data || [])).catch(() => {});
+  const load = async () => {
+    setError('');
+    try {
+      const response = await client.get('/payments/history');
+      setTransactions(response.data.data?.data || response.data.data || []);
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to load payment history.');
+    } finally {
+      setLoading(false);
+    }
+  };
   useEffect(() => { load(); }, []);
+
+  if (loading && !refreshing) {
+    return (
+      <View style={[styles.container, styles.centerState]}>
+        <ActivityIndicator size="large" color={COLORS.gold} />
+        <Text style={styles.stateText}>Loading payment history...</Text>
+      </View>
+    );
+  }
+
+  if (error && transactions.length === 0) {
+    return (
+      <View style={[styles.container, styles.centerState]}>
+        <Text style={styles.errorTitle}>Could not load payments</Text>
+        <Text style={styles.stateText}>{error}</Text>
+        <TouchableOpacity style={styles.retryButton} onPress={() => { setLoading(true); load(); }}>
+          <Text style={styles.retryText}>Try Again</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   const renderItem = ({ item }) => (
     <Card style={styles.card}>
@@ -58,4 +91,9 @@ const styles = StyleSheet.create({
   amount: { ...TYPOGRAPHY.h4, color: COLORS.white },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: RADIUS.full, marginTop: 4 },
   statusText: { ...TYPOGRAPHY.caption, fontWeight: '600' },
+  centerState: { alignItems: 'center', justifyContent: 'center', padding: SPACING.screen },
+  stateText: { ...TYPOGRAPHY.body2, color: COLORS.grey, textAlign: 'center', marginTop: 12 },
+  errorTitle: { ...TYPOGRAPHY.h4, color: COLORS.white, marginBottom: 4 },
+  retryButton: { marginTop: 20, backgroundColor: COLORS.gold, paddingHorizontal: 22, paddingVertical: 12, borderRadius: RADIUS.md },
+  retryText: { color: COLORS.black, fontWeight: '800' },
 });

@@ -1,14 +1,35 @@
-import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated, Dimensions, Pressable, Alert } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Alert,
+  Animated,
+  Dimensions,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useSelector, useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { logout } from '../../store/authSlice';
 import { triggerHaptic } from '../../utils/haptics';
+import { findAvatarPresetFromUrl } from '../../constants/avatarPresets';
 
-const { width, height } = Dimensions.get('window');
-const MENU_WIDTH = width * 0.75;
+const { width } = Dimensions.get('window');
+const MENU_WIDTH = Math.min(width * 0.78, 380);
+
+const MENU_ITEMS = [
+  { icon: 'account-circle-outline', title: 'My Profile', screen: 'Profile' },
+  { icon: 'compass-outline', title: 'Feature Guider Tour', isTour: true },
+  { icon: 'shield-check-outline', title: 'Security', screen: 'ChangePassword' },
+  { icon: 'bell-outline', title: 'Notifications', screen: 'Notifications' },
+  { icon: 'cog-outline', title: 'Settings', screen: 'MoreHome' },
+  { icon: 'help-circle-outline', title: 'Support & Help', screen: 'Support' },
+];
 
 export const SideMenu = ({ isVisible, onClose, onStartTour }) => {
   const insets = useSafeAreaInsets();
@@ -16,152 +37,286 @@ export const SideMenu = ({ isVisible, onClose, onStartTour }) => {
   const navigation = useNavigation();
   const slideAnim = useRef(new Animated.Value(-MENU_WIDTH)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const { user } = useSelector(s => s.auth);
+  const [shouldRender, setShouldRender] = useState(isVisible);
+  const { user } = useSelector((state) => state.auth);
+  const localAvatar = findAvatarPresetFromUrl(user?.avatar);
 
   useEffect(() => {
     if (isVisible) {
+      setShouldRender(true);
       Animated.parallel([
         Animated.timing(slideAnim, { toValue: 0, duration: 300, useNativeDriver: true }),
-        Animated.timing(fadeAnim, { toValue: 1, duration: 300, useNativeDriver: true })
+        Animated.timing(fadeAnim, { toValue: 1, duration: 300, useNativeDriver: true }),
       ]).start();
-    } else {
-      Animated.parallel([
-        Animated.timing(slideAnim, { toValue: -MENU_WIDTH, duration: 250, useNativeDriver: true }),
-        Animated.timing(fadeAnim, { toValue: 0, duration: 250, useNativeDriver: true })
-      ]).start();
+      return;
     }
-  }, [isVisible]);
 
-  if (!isVisible && slideAnim._value === -MENU_WIDTH) return null;
+    Animated.parallel([
+      Animated.timing(slideAnim, { toValue: -MENU_WIDTH, duration: 250, useNativeDriver: true }),
+      Animated.timing(fadeAnim, { toValue: 0, duration: 250, useNativeDriver: true }),
+    ]).start(({ finished }) => {
+      if (finished) {
+        setShouldRender(false);
+      }
+    });
+  }, [isVisible, slideAnim, fadeAnim]);
 
-  const menuItems = [
-    { icon: 'account-circle-outline', title: 'My Profile', screen: 'Profile' },
-    { icon: 'compass-outline', title: 'Feature Guider Tour', isTour: true },
-    { icon: 'shield-check-outline', title: 'Security', screen: 'ChangePassword' },
-    { icon: 'bell-outline', title: 'Notifications', screen: 'Notifications' },
-    { icon: 'cog-outline', title: 'Settings', screen: 'MoreHome' },
-    { icon: 'help-circle-outline', title: 'Support & Help', screen: 'Support' },
-  ];
+  if (!shouldRender) {
+    return null;
+  }
 
-  const handlePress = (item) => {
+  const backdropAnimatedStyle = { opacity: fadeAnim };
+  const closeAnimatedStyle = { top: insets.top + 26, opacity: fadeAnim };
+  const menuAnimatedStyle = { transform: [{ translateX: slideAnim }] };
+  const versionInsetStyle = { paddingBottom: Math.max(insets.bottom, 16) };
+
+  const navigateToMoreScreen = (screen) => {
     triggerHaptic('light');
     onClose();
+    setTimeout(() => {
+      navigation.navigate('More', { screen });
+    }, 100);
+  };
+
+  const handlePress = (item) => {
     if (item.isTour) {
+      triggerHaptic('light');
+      onClose();
       if (onStartTour) {
         setTimeout(onStartTour, 150);
       }
       return;
     }
+
     if (item.screen) {
-      setTimeout(() => {
-        navigation.navigate('More', { screen: item.screen });
-      }, 100);
-    } else {
-      Alert.alert("Coming Soon", "Support portal will be available soon!");
+      navigateToMoreScreen(item.screen);
     }
   };
 
   const handleLogout = () => {
     Alert.alert(
-      "Log Out",
-      "Are you sure you want to log out?",
+      'Log Out',
+      'Are you sure you want to log out?',
       [
-        { text: "No", style: "cancel" },
-        { 
-          text: "Yes", 
-          style: "destructive",
+        { text: 'No', style: 'cancel' },
+        {
+          text: 'Yes',
+          style: 'destructive',
           onPress: () => {
             triggerHaptic('light');
-    onClose();
+            onClose();
             setTimeout(() => {
               dispatch(logout());
             }, 100);
-          }
-        }
-      ]
+          },
+        },
+      ],
     );
   };
 
   return (
-    <View style={[StyleSheet.absoluteFill, { zIndex: 999 }]} pointerEvents={isVisible ? 'auto' : 'none'}>
-      {/* Dark Backdrop */}
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose}>
-        <Animated.View style={[styles.backdrop, { opacity: fadeAnim }]} />
+    <View style={styles.root} pointerEvents={isVisible ? 'auto' : 'none'}>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="Close side menu"
+      >
+        <Animated.View style={[styles.backdrop, backdropAnimatedStyle]} />
       </Pressable>
 
-      {/* Sliding Menu */}
-      <Animated.View style={[styles.menuContainer, { transform: [{ translateX: slideAnim }], paddingTop: insets.top + 20 }]} pointerEvents="box-none">
-        
-        {/* Profile Header */}
-        <View style={styles.profileHeader}>
+      <Animated.View
+        style={[styles.closeButtonWrap, closeAnimatedStyle]}
+      >
+        <TouchableOpacity
+          style={styles.closeButton}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close side menu"
+        >
+          <Icon name="close" size={38} color="#FFFFFF" />
+        </TouchableOpacity>
+      </Animated.View>
+
+      <Animated.View
+        style={[styles.menuContainer, menuAnimatedStyle]}
+      >
+        <TouchableOpacity
+          style={[styles.profileHeader, { paddingTop: insets.top + 34 }]}
+          activeOpacity={0.8}
+          onPress={() => navigateToMoreScreen('Profile')}
+          accessibilityRole="button"
+          accessibilityLabel="See profile"
+        >
           <View style={styles.avatar}>
-            <Icon name="account" size={36} color="#0B0E11" />
+            {localAvatar || user?.avatar ? (
+              <Image source={localAvatar?.source || { uri: user.avatar }} style={styles.avatarImage} />
+            ) : (
+              <Icon name="account" size={38} color="#111111" />
+            )}
           </View>
           <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>{user?.name || 'KTS Trader'}</Text>
-            <Text style={styles.profileEmail}>{user?.email || 'user@ktsmarkets.com'}</Text>
+            <Text style={styles.profileName} numberOfLines={1}>
+              {(user?.name || 'KTS Trader').toUpperCase()}
+            </Text>
+            <Text style={styles.profileLink}>See profile</Text>
           </View>
-          <View style={styles.verifiedBadge}>
-            <Icon name="check-decagram" size={14} color="#00C853" />
-            <Text style={styles.verifiedText}>Verified</Text>
-          </View>
-        </View>
+        </TouchableOpacity>
 
-        <View style={styles.divider} />
+        <View style={styles.menuBody}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.menuScrollContent}
+          >
+            {MENU_ITEMS.map((item) => (
+              <TouchableOpacity
+                key={item.title}
+                style={styles.menuItem}
+                activeOpacity={0.65}
+                onPress={() => handlePress(item)}
+                accessibilityRole="button"
+                accessibilityLabel={item.title}
+              >
+                <Icon name={item.icon} size={27} color="#111111" style={styles.menuIcon} />
+                <Text style={styles.menuText}>{item.title}</Text>
+              </TouchableOpacity>
+            ))}
 
-        {/* Menu Items */}
-        <View style={styles.menuItemsList}>
-          {menuItems.map((item, index) => (
-            <TouchableOpacity 
-              key={index} 
-              style={styles.menuItem} 
-              activeOpacity={0.7}
-              onPress={() => handlePress(item)}
+            <TouchableOpacity
+              style={[styles.menuItem, styles.logoutItem]}
+              activeOpacity={0.65}
+              onPress={handleLogout}
+              accessibilityRole="button"
+              accessibilityLabel="Log out"
             >
-              <Icon name={item.icon} size={22} color="#A0A0A0" style={styles.menuIcon} />
-              <Text style={styles.menuText}>{item.title}</Text>
-              <Icon name="chevron-right" size={20} color="#333" />
+              <Icon name="logout" size={27} color="#D92D20" style={styles.menuIcon} />
+              <Text style={styles.logoutText}>Log Out</Text>
             </TouchableOpacity>
-          ))}
-        </View>
 
-        {/* Bottom Actions */}
-        <View style={[styles.bottomActions, { paddingBottom: insets.bottom > 0 ? insets.bottom + 20 : 30 }]}>
-          <TouchableOpacity style={styles.logoutBtn} activeOpacity={0.7} onPress={handleLogout}>
-            <Icon name="logout" size={22} color="#FF4444" />
-            <Text style={styles.logoutText}>Log Out</Text>
-          </TouchableOpacity>
-          <Text style={styles.appVersion}>KTS Markets v1.0.0</Text>
+            <Text style={[styles.appVersion, versionInsetStyle]}>KTS Markets v1.0.9</Text>
+          </ScrollView>
         </View>
-
       </Animated.View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.6)' },
-  menuContainer: { position: 'absolute', left: 0, top: 0, bottom: 0, width: MENU_WIDTH, backgroundColor: '#12161A', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 20, elevation: 20 },
-  
-  profileHeader: { paddingHorizontal: 20, marginBottom: 20 },
-  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#FFD700', alignItems: 'center', justifyContent: 'center', marginBottom: 15 },
-  profileInfo: { marginBottom: 10 },
-  profileName: { fontSize: 20, fontWeight: '800', color: '#FFF' },
-  profileEmail: { fontSize: 13, color: '#A0A0A0', marginTop: 2 },
-  verifiedBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,200,83,0.1)', alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, gap: 4 },
-  verifiedText: { color: '#00C853', fontSize: 11, fontWeight: '700' },
-
-  divider: { height: 1, backgroundColor: '#1E2329', marginHorizontal: 20, marginBottom: 15 },
-  
-  menuItemsList: { flex: 1, paddingHorizontal: 15 },
-  menuItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 16, paddingHorizontal: 5, zIndex: 10 },
-  menuIcon: { marginRight: 15 },
-  menuText: { flex: 1, fontSize: 15, color: '#EAEAEA', fontWeight: '500' },
-  
-  bottomActions: { paddingHorizontal: 20, borderTopWidth: 1, borderColor: '#1E2329', paddingTop: 20 },
-  logoutBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  logoutText: { fontSize: 15, color: '#FF4444', fontWeight: '700' },
-  appVersion: { fontSize: 11, color: '#666', marginTop: 15 }
+  root: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 999,
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+  },
+  closeButtonWrap: {
+    position: 'absolute',
+    left: MENU_WIDTH + 18,
+    zIndex: 1001,
+  },
+  closeButton: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuContainer: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: MENU_WIDTH,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000000',
+    shadowOffset: { width: 8, height: 0 },
+    shadowOpacity: 0.28,
+    shadowRadius: 18,
+    elevation: 24,
+  },
+  profileHeader: {
+    minHeight: 205,
+    paddingHorizontal: 26,
+    paddingBottom: 28,
+    backgroundColor: '#000000',
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+  },
+  avatar: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#F2F2EA',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarImage: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+  },
+  profileInfo: {
+    flex: 1,
+    marginLeft: 18,
+    paddingBottom: 5,
+  },
+  profileName: {
+    fontSize: 22,
+    lineHeight: 27,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: 0.3,
+  },
+  profileLink: {
+    marginTop: 7,
+    fontSize: 16,
+    lineHeight: 21,
+    fontWeight: '600',
+    color: '#BDBDBD',
+  },
+  menuBody: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  menuScrollContent: {
+    flexGrow: 1,
+  },
+  menuItem: {
+    minHeight: 80,
+    paddingHorizontal: 27,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#D9D9D9',
+    backgroundColor: '#FFFFFF',
+  },
+  menuIcon: {
+    width: 34,
+    marginRight: 16,
+  },
+  menuText: {
+    flex: 1,
+    fontSize: 17,
+    lineHeight: 23,
+    color: '#292929',
+    fontWeight: '700',
+  },
+  logoutItem: {
+    marginTop: 'auto',
+  },
+  logoutText: {
+    flex: 1,
+    fontSize: 17,
+    lineHeight: 23,
+    color: '#D92D20',
+    fontWeight: '700',
+  },
+  appVersion: {
+    paddingTop: 16,
+    color: '#8A8A8A',
+    fontSize: 11,
+    textAlign: 'center',
+    backgroundColor: '#FFFFFF',
+  },
 });
-
-

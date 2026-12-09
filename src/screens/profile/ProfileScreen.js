@@ -2,12 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Image, ActivityIndicator, RefreshControl } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { logout, loadProfile } from '../../store/authSlice';
+import { logout, loadProfile, accountDeleted } from '../../store/authSlice';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authApi } from '../../api/auth';
 import { RiskDisclaimer } from '../../components/common/RiskDisclaimer';
 import { CurrencySwitcher } from '../../components/common/CurrencySwitcher';
 import { triggerHaptic } from '../../utils/haptics';
+import { storage } from '../../utils/storage';
 
 const COLORS = {
   bg: '#080A0C',
@@ -104,11 +105,12 @@ export const ProfileScreen = ({ navigation }) => {
             try {
               setIsDeleting(true);
               await authApi.deleteAccount();
+              await storage.clearAuth();
+              dispatch(accountDeleted());
               Alert.alert("Account Deleted", "Your account and associated data have been permanently removed.");
-              dispatch(logout());
             } catch (err) {
               setIsDeleting(false);
-              Alert.alert("Deletion Failed", err.response?.data?.message || "Failed to delete account. Please try again or contact support.");
+              Alert.alert("Deletion Failed", err?.message || "Failed to delete account. Please try again or contact support.");
             }
           }
         }
@@ -134,6 +136,13 @@ export const ProfileScreen = ({ navigation }) => {
           screen: 'ChangePassword', 
           color: '#38BDF8' 
         },
+        ...(user?.has_security_code ? [{
+          icon: 'shield-key-outline',
+          label: 'Change Security Code',
+          subtitle: 'Update your 8-character security code',
+          screen: 'ChangeSecurityCode',
+          color: '#A78BFA',
+        }] : []),
         { 
           icon: 'badge-account-horizontal-outline', 
           label: 'Complete Profile Setup', 
@@ -161,7 +170,7 @@ export const ProfileScreen = ({ navigation }) => {
         { 
           icon: 'headset', 
           label: 'Help & Trader Support', 
-          subtitle: '24/7 Live assistance & FAQs',
+          subtitle: 'Support tickets, contact options & FAQs',
           screen: 'Support', 
           color: '#FB923C' 
         },
@@ -316,7 +325,7 @@ export const ProfileScreen = ({ navigation }) => {
         </TouchableOpacity>
 
         {/* Version Footer */}
-        <Text style={styles.versionText}>KTS Markets • Version 1.0.0</Text>
+        <Text style={styles.versionText}>KTS Markets • Version 1.0.9</Text>
 
         {/* Risk Disclaimer */}
         <RiskDisclaimer compact style={{ marginTop: 16 }} />

@@ -17,7 +17,7 @@ export const LoginScreen = ({ navigation }) => {
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
   const dispatch = useDispatch();
-  const { isLoading, error } = useSelector(s => s.auth);
+  const { isLoading, error, isOtpPending, isSecurityCodePending, user } = useSelector(s => s.auth);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
@@ -27,7 +27,15 @@ export const LoginScreen = ({ navigation }) => {
       Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
       Animated.timing(slideAnim, { toValue: 0, duration: 600, easing: Easing.out(Easing.cubic), useNativeDriver: true })
     ]).start();
-  }, []);
+  }, [fadeAnim, slideAnim]);
+
+  useEffect(() => {
+    if (isSecurityCodePending) {
+      navigation.replace('SecurityCode');
+    } else if (isOtpPending) {
+      navigation.replace('OtpVerification', { email: user?.email || '' });
+    }
+  }, [isOtpPending, isSecurityCodePending, navigation, user?.email]);
 
   const handleLogin = () => {
     const emailErr = validateEmail(email);
@@ -41,16 +49,13 @@ export const LoginScreen = ({ navigation }) => {
     try {
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
       const response = await GoogleSignin.signIn();
-      const userObj = response?.data?.user || response?.user || response;
-      
-      if (userObj?.email) {
-        dispatch(googleLogin({
-          google_id: userObj.id || response?.data?.user?.id || 'google_' + Date.now(),
-          email: userObj.email,
-          name: userObj.name || 'Trader',
-          avatar: userObj.photo || null,
-        }));
+      const idToken = response?.data?.idToken || response?.idToken;
+
+      if (!idToken) {
+        throw new Error('Google did not return a valid identity token.');
       }
+
+      dispatch(googleLogin({ id_token: idToken }));
     } catch (err) {
       if (err?.code !== '-5' && err?.code !== 'SIGN_IN_CANCELLED' && err?.code !== '12501') {
         const errorMsg = err?.message || 'Unable to sign in with Google. Please try again.';

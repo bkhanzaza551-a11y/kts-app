@@ -12,13 +12,23 @@ import {
   RefreshControl,
   Alert,
   Image,
+  Linking,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { sendSupportMessage, loadSupportMessages } from '../../store/supportChatSlice';
-import client from '../../api/client';
+
+const API_ORIGIN = 'https://kts-backend.vercel.app';
+
+const resolveAttachmentUrl = (attachment) => {
+  const rawUrl = typeof attachment === 'string' ? attachment : attachment?.url || '';
+  if (!rawUrl) return '';
+  if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
+  const cleanPath = rawUrl.replace(/^\/+/, '');
+  return `${API_ORIGIN}/${cleanPath.startsWith('storage/') ? cleanPath : `storage/${cleanPath}`}`;
+};
 
 const COLORS = {
   bg: '#080A0C',
@@ -41,16 +51,16 @@ export default function SupportChatScreen({ navigation, route }) {
   const pollRef = useRef(null);
   const dispatch = useDispatch();
 
-  const { messages, loading, sending, ticketId } = useSelector((s) => s.supportChat);
+  const { messages, loading, sending, ticketId, error } = useSelector((s) => s.supportChat);
   const { ticketId: routeTicketId } = route.params || {};
 
-  const currentTicketId = ticketId || routeTicketId;
+  const currentTicketId = routeTicketId || ticketId;
 
   useEffect(() => {
     if (currentTicketId) {
       dispatch(loadSupportMessages(currentTicketId));
     }
-  }, [currentTicketId]);
+  }, [currentTicketId, dispatch]);
 
   // Real-time polling - every 10 seconds
   useEffect(() => {
@@ -62,7 +72,7 @@ export default function SupportChatScreen({ navigation, route }) {
     return () => {
       if (pollRef.current) clearInterval(pollRef.current);
     };
-  }, [currentTicketId]);
+  }, [currentTicketId, dispatch]);
 
   useEffect(() => {
     if (messages.length > 0) {
@@ -76,7 +86,7 @@ export default function SupportChatScreen({ navigation, route }) {
       await dispatch(loadSupportMessages(currentTicketId));
     }
     setRefreshing(false);
-  }, [currentTicketId]);
+  }, [currentTicketId, dispatch]);
 
   const handlePickFile = () => {
     launchImageLibrary({ mediaType: 'mixed', quality: 0.8, maxWidth: 1200, maxHeight: 1200 }, (response) => {
@@ -94,34 +104,17 @@ export default function SupportChatScreen({ navigation, route }) {
   const handleSend = async () => {
     if ((!input.trim() && !selectedFile) || !currentTicketId) return;
 
-    const formData = new FormData();
-    formData.append('message', input.trim() || (selectedFile ? 'Sent an attachment' : ''));
-
-    if (selectedFile) {
-      const file = {
-        uri: selectedFile.uri,
-        type: selectedFile.type || 'image/jpeg',
-        name: selectedFile.fileName || 'attachment.jpg',
-      };
-      formData.append('attachment', file);
-    }
-
     try {
-      const formDataObj = new FormData();
-      formDataObj.append('message', input.trim() || (selectedFile ? 'Sent an attachment' : ''));
-      if (selectedFile) {
-        formDataObj.append('attachment', {
-          uri: selectedFile.uri,
-          type: selectedFile.type || 'image/jpeg',
-          name: selectedFile.fileName || 'attachment.jpg',
-        });
-      }
-      await client.post(`/support/tickets/${currentTicketId}/reply`, formDataObj);
+      await dispatch(sendSupportMessage({
+        ticketId: currentTicketId,
+        message: input.trim() || (selectedFile ? 'Sent an attachment' : ''),
+        attachment: selectedFile,
+      })).unwrap();
       setSelectedFile(null);
       setInput('');
-      dispatch(loadSupportMessages(currentTicketId));
+      await dispatch(loadSupportMessages(currentTicketId));
     } catch (err) {
-      Alert.alert('Error', 'Failed to send message. Please try again.');
+      Alert.alert('Message Not Sent', typeof err === 'string' ? err : 'Please check your connection and try again.');
     }
   };
 
@@ -129,6 +122,7 @@ export default function SupportChatScreen({ navigation, route }) {
     const isUser = item.sender === 'user' || item.user_id;
     const isSystem = item.is_system;
     const hasAttachment = item.attachment;
+    const attachmentUrl = resolveAttachmentUrl(hasAttachment);
 
     return (
       <View style={[styles.messageRow, isUser ? styles.userRow : styles.supportRow]}>
@@ -148,19 +142,21 @@ export default function SupportChatScreen({ navigation, route }) {
           </Text>
           {hasAttachment && (
             <View style={styles.attachmentContainer}>
-              {(typeof hasAttachment === 'string' ? hasAttachment : hasAttachment?.url || '').match(/\.(jpg|jpeg|png|gif|webp)$/i) ? (
+              {attachmentUrl.match(/\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i) ? (
                 <Image
-                  source={{ uri: `https://kts-backend.vercel.app/storage/${typeof hasAttachment === 'string' ? hasAttachment : hasAttachment?.url || ''}` }}
+                  source={{ uri: attachmentUrl }}
                   style={styles.attachmentImage}
                   resizeMode="cover"
                 />
               ) : (
                 <TouchableOpacity
                   style={styles.fileAttachment}
-                  onPress={() => {/* open file */}}
+                  onPress={() => Linking.openURL(attachmentUrl).catch(() => {
+                    Alert.alert('Unable to Open', 'This attachment could not be opened on your device.');
+                  })}
                 >
                   <Icon name="file-document-outline" size={20} color={COLORS.gold} />
-                  <Text style={styles.fileName}>{(typeof hasAttachment === 'string' ? hasAttachment : hasAttachment?.url || '').split('/').pop()}</Text>
+                  <Text style={styles.fileName}>{attachmentUrl.split('/').pop()}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -187,11 +183,20 @@ export default function SupportChatScreen({ navigation, route }) {
         <View style={styles.headerInfo}>
           <Text style={styles.headerTitle}>Support Team</Text>
           <Text style={styles.headerSubtitle}>
-            {sending ? 'Sending...' : 'Online'}
+            {sending ? 'Sending...' : 'Replies refresh automatically'}
           </Text>
         </View>
-        <View style={[styles.statusDot, { backgroundColor: '#4CAF50' }]} />
+        <View style={[styles.statusDot, { backgroundColor: COLORS.gold }]} />
       </View>
+
+      {!currentTicketId || error ? (
+        <View style={styles.errorBanner}>
+          <Icon name="alert-circle-outline" size={18} color="#FF6B6B" />
+          <Text style={styles.errorBannerText}>
+            {!currentTicketId ? 'No support ticket is open. Go back and start a new chat.' : error}
+          </Text>
+        </View>
+      ) : null}
 
       {/* Selected File Preview */}
       {selectedFile && (
@@ -235,7 +240,11 @@ export default function SupportChatScreen({ navigation, route }) {
 
       {/* Input */}
       <View style={[styles.inputContainer, { paddingBottom: insets.bottom + 8 }]}>
-        <TouchableOpacity style={styles.attachBtn} onPress={handlePickFile}>
+        <TouchableOpacity
+          style={[styles.attachBtn, !currentTicketId && styles.sendBtnDisabled]}
+          onPress={handlePickFile}
+          disabled={!currentTicketId || sending}
+        >
           <Icon name="paperclip" size={22} color={COLORS.muted} />
         </TouchableOpacity>
         <TextInput
@@ -248,9 +257,9 @@ export default function SupportChatScreen({ navigation, route }) {
           maxLength={5000}
         />
         <TouchableOpacity
-          style={[styles.sendBtn, ((!input.trim() && !selectedFile) || sending) && styles.sendBtnDisabled]}
+          style={[styles.sendBtn, ((!input.trim() && !selectedFile) || sending || !currentTicketId) && styles.sendBtnDisabled]}
           onPress={handleSend}
-          disabled={(!input.trim() && !selectedFile) || sending}
+          disabled={(!input.trim() && !selectedFile) || sending || !currentTicketId}
         >
           {sending ? (
             <ActivityIndicator size="small" color="#000" />
@@ -277,6 +286,17 @@ const styles = StyleSheet.create({
   headerTitle: { color: COLORS.text, fontSize: 16, fontWeight: '700' },
   headerSubtitle: { color: COLORS.muted, fontSize: 12 },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: 'rgba(255, 107, 107, 0.1)',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 107, 107, 0.25)',
+  },
+  errorBannerText: { flex: 1, color: '#FFB4B4', fontSize: 12, lineHeight: 17 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   loadingText: { color: COLORS.muted, marginTop: 10 },
   messagesList: { padding: 12, paddingBottom: 8 },

@@ -40,7 +40,7 @@ export const SplashScreen = () => {
     return () => {
       loopAnimation.stop();
     };
-  }, []);
+  }, [fadeAnim, loaderAnim, slideAnim]);
 
   return (
     <View style={styles.container}>

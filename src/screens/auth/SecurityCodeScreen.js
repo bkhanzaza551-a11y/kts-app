@@ -1,20 +1,30 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, TouchableOpacity } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { COLORS } from '../../theme/colors';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { SPACING } from '../../theme/spacing';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
-import { verifySecurityCode } from '../../store/authSlice';
+import { verifySecurityCode, cancelSecurityChallenge, clearError } from '../../store/authSlice';
 
-export const SecurityCodeScreen = () => {
+export const SecurityCodeScreen = ({ navigation }) => {
   const [code, setCode] = useState('');
   const dispatch = useDispatch();
-  const { isLoading, error } = useSelector(s => s.auth);
+  const { isLoading, error, securityChallengeToken } = useSelector(s => s.auth);
 
   const handleVerify = () => {
-    if (code.length >= 4) dispatch(verifySecurityCode({ security_code: code }));
+    if (code.length === 8) {
+      dispatch(verifySecurityCode({
+        security_code: code,
+        challenge_token: securityChallengeToken,
+      }));
+    }
+  };
+
+  const handleBackToLogin = () => {
+    dispatch(cancelSecurityChallenge());
+    navigation.replace('Login');
   };
 
   return (
@@ -28,10 +38,16 @@ export const SecurityCodeScreen = () => {
 
         {error && <View style={styles.errorBox}><Text style={styles.errorText}>{error}</Text></View>}
 
-        <Input label="Security Code" value={code} onChangeText={setCode}
-          placeholder="Enter security code" secureTextEntry icon="lock-outline" />
+        <Input label="Security Code" value={code} onChangeText={(value) => {
+          setCode(value.replace(/[^a-z0-9]/gi, '').toUpperCase());
+          dispatch(clearError());
+        }}
+          placeholder="Enter 8-character code" secureTextEntry icon="lock-outline" autoCapitalize="characters" maxLength={8} />
 
-        <Button title="Verify" onPress={handleVerify} loading={isLoading} />
+        <Button title="Verify" onPress={handleVerify} loading={isLoading} disabled={code.length !== 8} />
+        <TouchableOpacity style={styles.backLink} onPress={handleBackToLogin} disabled={isLoading}>
+          <Text style={styles.backLinkText}>Use a different account</Text>
+        </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
   );
@@ -46,4 +62,6 @@ const styles = StyleSheet.create({
   subtitle: { ...TYPOGRAPHY.body2, color: COLORS.silver, marginTop: 8, textAlign: 'center' },
   errorBox: { backgroundColor: 'rgba(255,23,68,0.1)', borderRadius: 12, padding: 12, marginBottom: 16, borderWidth: 1, borderColor: COLORS.red },
   errorText: { ...TYPOGRAPHY.body3, color: COLORS.red, textAlign: 'center' },
+  backLink: { marginTop: 20, padding: 10, alignSelf: 'center' },
+  backLinkText: { ...TYPOGRAPHY.body3, color: COLORS.primary, fontWeight: '700' },
 });

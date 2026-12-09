@@ -33,7 +33,7 @@ export const validateOtp = (otp) => {
 
 export const validateSecurityCode = (code) => {
   if (!code) return 'Security code is required';
-  if (code.length < 4 || code.length > 8) return 'Security code must be 4-8 characters';
+  if (code.length !== 8) return 'Security code must be exactly 8 characters';
   return null;
 };
 

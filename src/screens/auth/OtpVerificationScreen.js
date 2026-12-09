@@ -3,7 +3,14 @@ import { View, Text, StyleSheet, TextInput, TouchableOpacity, KeyboardAvoidingVi
 import { useDispatch, useSelector } from 'react-redux';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { Button } from '../../components/common/Button';
-import { verifyOtp, verifyEmailOtp, resendEmailOtp, clearError } from '../../store/authSlice';
+import {
+  verifyOtp,
+  verifyEmailOtp,
+  resendEmailOtp,
+  clearError,
+  clearEmailVerification,
+  cancelLoginOtp,
+} from '../../store/authSlice';
 
 export const OtpVerificationScreen = ({ navigation, route }) => {
   const isEmailVerification = route?.params?.emailVerification || false;
@@ -11,29 +18,32 @@ export const OtpVerificationScreen = ({ navigation, route }) => {
 
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [focusedIndex, setFocusedIndex] = useState(-1);
+  const [localError, setLocalError] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
   const inputs = useRef([]);
   const dispatch = useDispatch();
-  const { isLoading, error, isSecurityCodePending, isEmailVerificationPending, pendingEmail, pendingOtp } = useSelector(s => s.auth);
+  const { isLoading, error, isSecurityCodePending, pendingEmail, user } = useSelector(s => s.auth);
 
-  const userEmail = verificationEmail || pendingEmail || '';
+  const userEmail = verificationEmail || pendingEmail || user?.email || '';
 
   useEffect(() => {
     if (!isEmailVerification && isSecurityCodePending) navigation.replace('SecurityCode');
   }, [isSecurityCodePending, isEmailVerification, navigation]);
 
   useEffect(() => {
-    if (pendingOtp && pendingOtp.length === 6) {
-      const digits = pendingOtp.split('');
-      setOtp(digits);
-    }
-  }, [pendingOtp]);
+    if (resendCooldown <= 0) return undefined;
+    const timer = setTimeout(() => setResendCooldown((value) => value - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
 
   const handleChange = (text, index) => {
-    if (text.length > 1) text = text.slice(-1);
+    const numericText = text.replace(/\D/g, '').slice(-1);
     const newOtp = [...otp];
-    newOtp[index] = text;
+    newOtp[index] = numericText;
     setOtp(newOtp);
-    if (text && index < 5) inputs.current[index + 1]?.focus();
+    setLocalError('');
+    dispatch(clearError());
+    if (numericText && index < 5) inputs.current[index + 1]?.focus();
   };
 
   const handleKeyPress = (e, index) => {
@@ -44,16 +54,32 @@ export const OtpVerificationScreen = ({ navigation, route }) => {
 
   const handleVerify = () => {
     const code = otp.join('');
+    if (!/^\d{6}$/.test(code)) {
+      setLocalError('Enter the complete 6-digit verification code.');
+      return;
+    }
     if (isEmailVerification) {
       dispatch(verifyEmailOtp({ email: userEmail, otp: code }));
     } else {
-      dispatch(verifyOtp({ otp: code }));
+      dispatch(verifyOtp({ email: userEmail, otp: code }));
     }
   };
 
-  const handleResend = () => {
-    if (isEmailVerification && userEmail) {
-      dispatch(resendEmailOtp({ email: userEmail }));
+  const handleBack = () => {
+    dispatch(clearError());
+    dispatch(isEmailVerification ? clearEmailVerification() : cancelLoginOtp());
+    navigation.goBack();
+  };
+
+  const handleResend = async () => {
+    if (!isEmailVerification || !userEmail || resendCooldown > 0 || isLoading) return;
+    setLocalError('');
+    dispatch(clearError());
+    const result = await dispatch(resendEmailOtp({ email: userEmail }));
+    if (result.meta.requestStatus === 'fulfilled') {
+      setOtp(['', '', '', '', '', '']);
+      setResendCooldown(30);
+      inputs.current[0]?.focus();
     }
   };
 
@@ -63,7 +89,7 @@ export const OtpVerificationScreen = ({ navigation, route }) => {
         
         {/* Top Navigation */}
         <View style={styles.topNav}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} hitSlop={{top:15, bottom:15, left:15, right:15}}>
+          <TouchableOpacity onPress={handleBack} style={styles.backBtn} hitSlop={{top:15, bottom:15, left:15, right:15}}>
             <Icon name="arrow-left" size={24} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
@@ -81,10 +107,10 @@ export const OtpVerificationScreen = ({ navigation, route }) => {
             <Text style={styles.highlight}>{userEmail || 'your email'}</Text>
           </Text>
 
-          {error && (
+          {(localError || error) && (
             <View style={styles.errorBox}>
               <Icon name="alert-circle-outline" size={18} color="#FF4444" />
-              <Text style={styles.errorText}>{error}</Text>
+              <Text style={styles.errorText}>{localError || error}</Text>
             </View>
           )}
 
@@ -116,15 +142,20 @@ export const OtpVerificationScreen = ({ navigation, route }) => {
             title="VERIFY CODE"
             onPress={handleVerify}
             loading={isLoading}
+            disabled={otp.join('').length !== 6}
             rightIcon="arrow-right"
             style={styles.verifyBtn}
           />
 
           <View style={styles.resendContainer}>
             <Text style={styles.resendText}>Didn't receive the code? </Text>
-            <TouchableOpacity onPress={handleResend} hitSlop={{top:10, bottom:10, left:10, right:10}}>
-              <Text style={styles.resendLink}>Resend</Text>
-            </TouchableOpacity>
+            {isEmailVerification ? (
+              <TouchableOpacity disabled={resendCooldown > 0 || isLoading} onPress={handleResend} hitSlop={{top:10, bottom:10, left:10, right:10}}>
+                <Text style={[styles.resendLink, resendCooldown > 0 && styles.resendLinkDisabled]}>
+                  {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
 
         </View>
@@ -166,4 +197,5 @@ const styles = StyleSheet.create({
   resendContainer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
   resendText: { fontSize: 14, color: '#A0A0A0' },
   resendLink: { fontSize: 14, color: '#FFD700', fontWeight: '700' },
+  resendLinkDisabled: { color: '#666666' },
 });

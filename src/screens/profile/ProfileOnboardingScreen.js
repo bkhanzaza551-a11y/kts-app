@@ -16,6 +16,7 @@ import {
   Linking,
   Animated,
   Dimensions,
+  PermissionsAndroid,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -27,47 +28,16 @@ import { triggerHaptic } from '../../utils/haptics';
 import { setUser } from '../../store/authSlice';
 import { storage } from '../../utils/storage';
 import client from '../../api/client';
+import {
+  COUNTRY_DATA,
+  COUNTRIES,
+  formatInternationalPhone,
+  getCitiesForCountry,
+  getCountryDialCode,
+  stripCountryDialCode,
+} from '../../constants/locationData';
 
 const { width } = Dimensions.get('window');
-
-const COUNTRY_DATA = {
-  'Pakistan': { code: '+92', flag: '🇵🇰' },
-  'United Arab Emirates': { code: '+971', flag: '🇦🇪' },
-  'Saudi Arabia': { code: '+966', flag: '🇸🇦' },
-  'United States': { code: '+1', flag: '🇺🇸' },
-  'United Kingdom': { code: '+44', flag: '🇬🇧' },
-  'India': { code: '+91', flag: '🇮🇳' },
-  'Canada': { code: '+1', flag: '🇨🇦' },
-  'Australia': { code: '+61', flag: '🇦🇺' },
-  'Germany': { code: '+49', flag: '🇩🇪' },
-  'France': { code: '+33', flag: '🇫🇷' },
-  'Turkey': { code: '+90', flag: '🇹🇷' },
-  'Malaysia': { code: '+60', flag: '🇲🇾' },
-  'Singapore': { code: '+65', flag: '🇸🇬' },
-  'Qatar': { code: '+974', flag: '🇶🇦' },
-  'Oman': { code: '+968', flag: '🇴🇲' },
-  'Bahrain': { code: '+973', flag: '🇧🇭' },
-  'Kuwait': { code: '+965', flag: '🇰🇼' },
-  'Bangladesh': { code: '+880', flag: '🇧🇩' },
-  'Sri Lanka': { code: '+94', flag: '🇱🇰' },
-  'South Africa': { code: '+27', flag: '🇿🇦' },
-  'Nigeria': { code: '+234', flag: '🇳🇬' },
-  'Kenya': { code: '+254', flag: '🇰🇪' },
-  'Egypt': { code: '+20', flag: '🇪🇬' },
-};
-
-const COUNTRIES = Object.keys(COUNTRY_DATA);
-
-const CITIES = {
-  'Pakistan': ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Quetta', 'Sialkot', 'Gujranwala', 'Hyderabad'],
-  'United Arab Emirates': ['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Fujairah', 'Ras Al Khaimah', 'Umm Al Quwain', 'Al Ain'],
-  'Saudi Arabia': ['Riyadh', 'Jeddah', 'Mecca', 'Medina', 'Dammam', 'Khobar', 'Tabuk', 'Abha', 'Taif'],
-  'United States': ['New York', 'Los Angeles', 'Chicago', 'Houston', 'Phoenix', 'Philadelphia', 'San Antonio', 'San Diego', 'Dallas', 'San Jose'],
-  'United Kingdom': ['London', 'Manchester', 'Birmingham', 'Liverpool', 'Leeds', 'Glasgow', 'Edinburgh', 'Bristol'],
-  'India': ['Mumbai', 'Delhi', 'Bangalore', 'Hyderabad', 'Chennai', 'Kolkata', 'Pune', 'Ahmedabad'],
-  'Canada': ['Toronto', 'Vancouver', 'Montreal', 'Calgary', 'Edmonton', 'Ottawa', 'Winnipeg'],
-  'Australia': ['Sydney', 'Melbourne', 'Brisbane', 'Perth', 'Adelaide', 'Gold Coast'],
-};
 
 const BROKERS = ['Exness', 'OctaFX', 'XM Global', 'IC Markets', 'FBS', 'FXTM', 'Deriv', 'HF Markets', 'Other Broker'];
 
@@ -127,19 +97,14 @@ export const ProfileOnboardingScreen = ({ navigation }) => {
       setEmail(user.email || '');
       const userCountry = user.country || 'Pakistan';
       setCountry(userCountry);
-      setCountryCode(COUNTRY_DATA[userCountry]?.code || '+92');
+      setCountryCode(getCountryDialCode(userCountry) || '+92');
       setCity(user.city || '');
       setGender(user.gender || 'male');
-      
-      // Clean up phone number from previous prefixes
-      let rawPhone = user.phone || '';
-      let rawWhatsapp = user.whatsapp || '';
-      Object.values(COUNTRY_DATA).forEach(({ code }) => {
-        rawPhone = rawPhone.replace(code, '').trim();
-        rawWhatsapp = rawWhatsapp.replace(code, '').trim();
-      });
-      setPhone(rawPhone.replace(/[^0-9]/g, ''));
-      setWhatsapp(rawWhatsapp.replace(/[^0-9]/g, '') || rawPhone.replace(/[^0-9]/g, ''));
+
+      const rawPhone = stripCountryDialCode(user.phone, userCountry);
+      const rawWhatsapp = stripCountryDialCode(user.whatsapp, userCountry);
+      setPhone(rawPhone);
+      setWhatsapp(rawWhatsapp || rawPhone);
 
       setBrokerName(user.broker_name || 'Exness');
       setDemoAccountId((user.demo_account_id || '').replace(/[^0-9]/g, ''));
@@ -175,6 +140,25 @@ export const ProfileOnboardingScreen = ({ navigation }) => {
     setShowPhotoPicker(false);
     triggerHaptic('light');
     try {
+      if (Platform.OS === 'android') {
+        const permission = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA, {
+          title: 'Camera Permission',
+          message: 'KTS Markets needs camera access only when you choose to take a profile photo.',
+          buttonPositive: 'Allow',
+          buttonNegative: 'Not Now',
+        });
+
+        if (permission !== PermissionsAndroid.RESULTS.GRANTED) {
+          if (permission === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+            Alert.alert('Camera Permission Blocked', 'Enable camera access from app settings to take a profile photo.', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Open Settings', onPress: () => Linking.openSettings() },
+            ]);
+          }
+          return;
+        }
+      }
+
       const result = await launchCamera({
         mediaType: 'photo',
         quality: 0.8,
@@ -182,8 +166,17 @@ export const ProfileOnboardingScreen = ({ navigation }) => {
         maxHeight: 800,
         includeBase64: true,
       });
+      if (result.didCancel) return;
+      if (result.errorCode) {
+        Alert.alert('Camera Error', result.errorMessage || 'Could not open the camera.');
+        return;
+      }
       if (result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
+        if (!asset.base64) {
+          Alert.alert('Photo Error', 'The selected photo could not be processed. Please try another image.');
+          return;
+        }
         setAvatarUri(asset.uri);
         setAvatarBase64(`data:${asset.type || 'image/jpeg'};base64,${asset.base64}`);
         triggerHaptic('success');
@@ -204,8 +197,17 @@ export const ProfileOnboardingScreen = ({ navigation }) => {
         maxHeight: 800,
         includeBase64: true,
       });
+      if (result.didCancel) return;
+      if (result.errorCode) {
+        Alert.alert('Gallery Error', result.errorMessage || 'Could not open the photo gallery.');
+        return;
+      }
       if (result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
+        if (!asset.base64) {
+          Alert.alert('Photo Error', 'The selected photo could not be processed. Please try another image.');
+          return;
+        }
         setAvatarUri(asset.uri);
         setAvatarBase64(`data:${asset.type || 'image/jpeg'};base64,${asset.base64}`);
         triggerHaptic('success');
@@ -236,6 +238,14 @@ export const ProfileOnboardingScreen = ({ navigation }) => {
       }
       if (!phone.trim()) {
         Alert.alert('Phone Required', 'Please enter your phone number so we can verify your trading account.');
+        return;
+      }
+      if (!city.trim()) {
+        Alert.alert('City Required', 'Please select your city to complete your profile.');
+        return;
+      }
+      if (phone.replace(/\D/g, '').length < 7) {
+        Alert.alert('Invalid Phone', 'Please enter a valid phone number.');
         return;
       }
       setCurrentStep(2);
@@ -272,8 +282,8 @@ export const ProfileOnboardingScreen = ({ navigation }) => {
     triggerHaptic('light');
     setSaving(true);
     try {
-      const cleanPhone = phone.trim() ? `${countryCode} ${phone.trim()}` : '';
-      const cleanWhatsapp = whatsapp.trim() ? `${countryCode} ${whatsapp.trim()}` : cleanPhone;
+      const cleanPhone = formatInternationalPhone(country, phone);
+      const cleanWhatsapp = formatInternationalPhone(country, whatsapp) || cleanPhone;
 
       const payload = {
         name: name.trim(),
@@ -337,7 +347,7 @@ export const ProfileOnboardingScreen = ({ navigation }) => {
     }
     triggerHaptic('light');
     setSearchQuery('');
-    const cityList = CITIES[country] || ['Capital City', 'Other City'];
+    const cityList = getCitiesForCountry(country);
     setPickerConfig({ visible: true, type: 'city', data: cityList });
   };
 
@@ -350,10 +360,15 @@ export const ProfileOnboardingScreen = ({ navigation }) => {
   const handleSelectOption = (item) => {
     triggerHaptic('light');
     if (pickerConfig.type === 'country') {
+      const countryChanged = item !== country;
       setCountry(item);
-      const code = COUNTRY_DATA[item]?.code || '+92';
+      const code = getCountryDialCode(item);
       setCountryCode(code);
       setCity('');
+      if (countryChanged) {
+        setPhone('');
+        setWhatsapp('');
+      }
     } else if (pickerConfig.type === 'city') {
       setCity(item);
     } else if (pickerConfig.type === 'broker') {

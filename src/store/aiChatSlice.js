@@ -90,6 +90,7 @@ const aiChatSlice = createSlice({
           }
           if (action.payload.response) {
             state.messages.push({
+              id: action.payload.message_id,
               role: 'assistant',
               content: action.payload.response,
               timestamp: action.payload.timestamp,

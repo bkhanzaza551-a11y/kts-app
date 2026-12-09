@@ -5,7 +5,7 @@ import { COLORS } from '../../theme/colors';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { triggerHaptic } from '../../utils/haptics';
-import { createSupportTicket } from '../../store/supportChatSlice';
+import { createSupportTicket, loadSupportTickets } from '../../store/supportChatSlice';
 
 const FAQ_ITEMS = [
   { q: "How do I connect my MT5 account?", a: "Go to the Bots menu, select MT5 Bots, and submit your broker account ID to receive your account-compiled bot file." },
@@ -23,25 +23,38 @@ export const SupportScreen = ({ navigation }) => {
     navigation.setOptions({ headerShown: false });
   }, [navigation]);
 
-  const handleContact = (type) => {
+  const handleContact = async (type) => {
     triggerHaptic('light');
-    if (type === 'whatsapp') Linking.openURL('https://wa.me/447441444444');
-    if (type === 'email') Linking.openURL('mailto:support@ktsmarkets.com');
+    const url = type === 'whatsapp'
+      ? 'https://wa.me/447441444444'
+      : 'mailto:support@ktsmarkets.com';
+    try {
+      await Linking.openURL(url);
+    } catch (error) {
+      Alert.alert('Unable to Open', `Could not open ${type === 'whatsapp' ? 'WhatsApp' : 'your email app'}.`);
+    }
   };
 
   const handleCreateTicket = async () => {
     triggerHaptic('light');
     setIsCreatingTicket(true);
     try {
-      const result = await dispatch(createSupportTicket());
-      if (result.meta.requestStatus === 'fulfilled') {
-        navigation.navigate('SupportChat', { ticketId: result.payload.id });
-      } else {
-        Alert.alert('Support Ticket', 'Starting live support chat...');
-        navigation.navigate('SupportChat');
+      const ticketPage = await dispatch(loadSupportTickets()).unwrap();
+      const tickets = Array.isArray(ticketPage) ? ticketPage : ticketPage?.data || [];
+      const openTicket = tickets.find((ticket) => ['open', 'pending'].includes(ticket.status));
+      if (openTicket) {
+        navigation.navigate('SupportChat', { ticketId: openTicket.id });
+        return;
       }
+
+      const ticket = await dispatch(createSupportTicket({
+        subject: 'Mobile App Support Request',
+        description: 'User opened a support conversation from the Help & Support screen.',
+        source: 'manual',
+      })).unwrap();
+      navigation.navigate('SupportChat', { ticketId: ticket.id });
     } catch (e) {
-      navigation.navigate('SupportChat');
+      Alert.alert('Could Not Start Chat', typeof e === 'string' ? e : e?.message || 'Please check your connection and try again.');
     } finally {
       setIsCreatingTicket(false);
     }
@@ -62,7 +75,7 @@ export const SupportScreen = ({ navigation }) => {
         {/* Contact Methods */}
         <View style={styles.contactSection}>
           <Text style={styles.sectionTitle}>Get in Touch</Text>
-          <Text style={styles.sectionSub}>Our support team is available 24/7 to assist you.</Text>
+          <Text style={styles.sectionSub}>Send a ticket or use one of the contact options below.</Text>
           
           <View style={styles.contactCards}>
             <TouchableOpacity style={styles.contactCard} onPress={() => handleContact('whatsapp')}>

@@ -79,7 +79,7 @@ export async function registerDeviceWithBackend() {
       return;
     }
 
-    const res = await client.post('/device/register', {
+    await client.post('/device/register', {
       fcm_token: fcmToken,
       platform: Platform.OS,
       device_name: Platform.OS === 'android' ? 'Android Device' : 'iOS Device',
@@ -95,13 +95,13 @@ export async function registerDeviceWithBackend() {
 export function setupNotificationListeners(navigation) {
   if (!messaging) {
     console.log('[Push] No messaging, skipping listeners');
-    return;
+    return () => {};
   }
 
   console.log('[Push] Setting up notification listeners');
 
   // Foreground messages
-  messaging().onMessage(async remoteMessage => {
+  const unsubscribeForeground = messaging().onMessage(async remoteMessage => {
     console.log('[Push] Foreground notification:', JSON.stringify(remoteMessage).substring(0, 200));
 
     const { title, body } = remoteMessage.notification || {};
@@ -131,7 +131,7 @@ export function setupNotificationListeners(navigation) {
   });
 
   // Background/quit tap handler
-  messaging().onNotificationOpenedApp(remoteMessage => {
+  const unsubscribeOpened = messaging().onNotificationOpenedApp(remoteMessage => {
     console.log('[Push] Notification opened:', remoteMessage);
     const data = remoteMessage.data || {};
 
@@ -143,8 +143,9 @@ export function setupNotificationListeners(navigation) {
   });
 
   // Quit state tap handler
+  let isActive = true;
   messaging().getInitialNotification().then(remoteMessage => {
-    if (remoteMessage) {
+    if (remoteMessage && isActive) {
       console.log('[Push] Quit state notification:', remoteMessage);
       const data = remoteMessage.data || {};
       setTimeout(() => {
@@ -158,7 +159,7 @@ export function setupNotificationListeners(navigation) {
   });
 
   // Token refresh
-  messaging().onTokenRefresh(async newToken => {
+  const unsubscribeTokenRefresh = messaging().onTokenRefresh(async newToken => {
     console.log('[Push] Token refreshed');
     try {
       await client.post('/device/register', {
@@ -171,4 +172,11 @@ export function setupNotificationListeners(navigation) {
       console.log('[Push] Token refresh error:', e);
     }
   });
+
+  return () => {
+    isActive = false;
+    unsubscribeForeground();
+    unsubscribeOpened();
+    unsubscribeTokenRefresh();
+  };
 }

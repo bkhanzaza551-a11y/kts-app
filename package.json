@@ -1,6 +1,6 @@
 {
   "name": "ktsmarkets",
-  "version": "1.0.0",
+  "version": "1.0.9",
   "private": true,
   "scripts": {
     "android": "react-native run-android",
@@ -9,6 +9,11 @@
     "lint": "eslint src/",
     "test": "jest",
     "clean": "cd android && ./gradlew clean && cd .."
+  },
+  "jest": {
+    "moduleNameMapper": {
+      "\\.(png|jpg|jpeg|gif|webp)$": "<rootDir>/__mocks__/fileMock.js"
+    }
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^1.23.0",

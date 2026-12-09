@@ -57,6 +57,7 @@ const notificationSettingsSlice = createSlice({
       // Fetch settings
       .addCase(fetchNotificationSettings.pending, (s) => {
         s.isLoading = true;
+        s.error = null;
       })
       .addCase(fetchNotificationSettings.fulfilled, (s, a) => {
         s.isLoading = false;
@@ -76,6 +77,7 @@ const notificationSettingsSlice = createSlice({
       // Toggle single setting - optimistic update
       .addCase(toggleNotificationSetting.pending, (s, a) => {
         s.isToggling = a.meta.arg;
+        s.error = null;
         // Optimistic update
         const slug = a.meta.arg;
         if (s.settingsMap[slug] !== undefined) {
@@ -104,6 +106,7 @@ const notificationSettingsSlice = createSlice({
       })
       .addCase(toggleNotificationSetting.rejected, (s, a) => {
         s.isToggling = null;
+        s.error = a.payload;
         // Revert optimistic update on error
         const slug = a.meta.arg;
         if (s.settingsMap[slug] !== undefined) {
@@ -126,6 +129,7 @@ const notificationSettingsSlice = createSlice({
       })
       // Toggle all in category
       .addCase(toggleAllCategory.pending, (s, a) => {
+        s.error = null;
         const { category, isEnabled } = a.meta.arg;
         const items = s.grouped[category] || [];
         if (Array.isArray(items)) {
@@ -146,6 +150,7 @@ const notificationSettingsSlice = createSlice({
         // Already updated optimistically
       })
       .addCase(toggleAllCategory.rejected, (s, a) => {
+        s.error = a.payload;
         // Revert on error - revert the optimistic update
         const { category, isEnabled } = a.meta.arg;
         const revertTo = !isEnabled;

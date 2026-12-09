@@ -6,7 +6,7 @@ import { Button } from '../../components/common/Button';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { validateEmail } from '../../utils/validators';
 import { triggerHaptic } from '../../utils/haptics';
-import client from '../../api/client';
+import { authApi } from '../../api/auth';
 
 export const ForgotPasswordScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
@@ -22,7 +22,7 @@ export const ForgotPasswordScreen = ({ navigation }) => {
       Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
       Animated.timing(slideAnim, { toValue: 0, duration: 600, easing: Easing.out(Easing.cubic), useNativeDriver: true })
     ]).start();
-  }, []);
+  }, [fadeAnim, slideAnim]);
 
   const handleReset = async () => {
     triggerHaptic('light');
@@ -35,11 +35,11 @@ export const ForgotPasswordScreen = ({ navigation }) => {
     setIsLoading(true);
 
     try {
-      await client.post('/forgot-password', { email });
+      await authApi.forgotPassword({ email: email.trim().toLowerCase() });
       setIsSuccess(true);
       triggerHaptic('success');
     } catch (err) {
-      setError(err.message || 'Failed to send reset link. Please try again.');
+      setError(err.message || 'Failed to send reset OTP. Please try again.');
       triggerHaptic('error');
     } finally {
       setIsLoading(false);
@@ -59,7 +59,7 @@ export const ForgotPasswordScreen = ({ navigation }) => {
           
           <Animated.View style={[styles.header, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
             <Text style={styles.title}>Reset <Text style={{ color: COLORS.primary }}>Password</Text></Text>
-            <Text style={styles.subtitle}>Enter your registered email address and we'll send you instructions to reset your password.</Text>
+            <Text style={styles.subtitle}>Enter your registered email address and we'll send you a 6-digit reset OTP.</Text>
           </Animated.View>
 
           <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
@@ -74,8 +74,8 @@ export const ForgotPasswordScreen = ({ navigation }) => {
               <View style={styles.successBox}>
                 <Icon name="check-circle" size={48} color="#00C853" style={{ marginBottom: 16 }} />
                 <Text style={styles.successTitle}>Check your email</Text>
-                <Text style={styles.successText}>We have sent password reset instructions to {email}</Text>
-                <Button title="Back to Login" onPress={() => navigation.navigate('Login')} style={{ marginTop: 24, width: '100%' }} />
+                <Text style={styles.successText}>We have sent a 6-digit password reset OTP to {email}</Text>
+                <Button title="Enter Reset OTP" onPress={() => navigation.navigate('ResetPassword', { email: email.trim().toLowerCase() })} style={{ marginTop: 24, width: '100%' }} />
               </View>
             ) : (
               <View style={styles.form}>
@@ -90,7 +90,7 @@ export const ForgotPasswordScreen = ({ navigation }) => {
                 />
 
                 <Button 
-                  title="SEND RESET LINK" 
+                  title="SEND RESET OTP"
                   onPress={handleReset} 
                   loading={isLoading} 
                   style={styles.submitBtn} 

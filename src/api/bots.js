@@ -1,5 +1,4 @@
 import client from './client';
-import { storage } from '../utils/storage';
 
 export const botApi = {
   getBot: () => client.get('/bot'),
@@ -7,9 +6,8 @@ export const botApi = {
   toggleAutoTrade: () => client.post('/bot/toggle'),
   updateBot: (data) => client.put('/bot', data),
   getDownloadUrl: async () => {
-    const token = await storage.getToken();
-    const base = 'https://kts-backend.vercel.app/api/v1/bot/download';
-    return token ? `${base}?token=${token}` : base;
+    const response = await client.post('/bot/download-link');
+    return response.data?.data?.url;
   },
 };
 

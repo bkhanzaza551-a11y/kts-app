@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, TouchableOpacity, Animated, Easing, ImageBackground, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, TouchableOpacity, Animated, Easing, ImageBackground, Alert, Linking } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { COLORS } from '../../theme/colors';
 import { TYPOGRAPHY } from '../../theme/typography';
@@ -30,7 +30,7 @@ export const RegisterScreen = ({ navigation }) => {
       Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
       Animated.timing(slideAnim, { toValue: 0, duration: 600, easing: Easing.out(Easing.cubic), useNativeDriver: true })
     ]).start();
-  }, []);
+  }, [fadeAnim, slideAnim]);
 
   useEffect(() => {
     if (isEmailVerificationPending && pendingEmail) {
@@ -58,22 +58,25 @@ export const RegisterScreen = ({ navigation }) => {
     try {
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
       const response = await GoogleSignin.signIn();
-      const userObj = response?.data?.user || response?.user || response;
-      
-      if (userObj?.email) {
-        dispatch(googleLogin({
-          google_id: userObj.id || response?.data?.user?.id || 'google_' + Date.now(),
-          email: userObj.email,
-          name: userObj.name || 'Trader',
-          avatar: userObj.photo || null,
-        }));
+      const idToken = response?.data?.idToken || response?.idToken;
+
+      if (!idToken) {
+        throw new Error('Google did not return a valid identity token.');
       }
+
+      dispatch(googleLogin({ id_token: idToken }));
     } catch (err) {
       if (err?.code !== '-5' && err?.code !== 'SIGN_IN_CANCELLED' && err?.code !== '12501') {
         const errorMsg = err?.message || 'Unable to sign in with Google. Please try again.';
         Alert.alert('Google Login', errorMsg);
       }
     }
+  };
+
+  const openLegalPage = (path) => {
+    Linking.openURL(`https://kts-backend.vercel.app/${path}`).catch(() => {
+      Alert.alert('Unable to Open', 'Please check your internet connection and try again.');
+    });
   };
 
   return (
@@ -143,7 +146,7 @@ export const RegisterScreen = ({ navigation }) => {
                   {agree && <Icon name="check" size={14} color={COLORS.black} />}
                 </View>
                 <Text style={styles.checkboxText}>
-                  I agree to the <Text style={styles.highlight}>Terms & Conditions</Text> and <Text style={styles.highlight}>Privacy Policy</Text>
+                  I agree to the <Text style={styles.highlight} onPress={() => openLegalPage('terms-conditions')}>Terms & Conditions</Text> and <Text style={styles.highlight} onPress={() => openLegalPage('privacy-policy')}>Privacy Policy</Text>
                 </Text>
               </TouchableOpacity>
               {errors.agree && <Text style={styles.errorTextSmall}>{errors.agree}</Text>}

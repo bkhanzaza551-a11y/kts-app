@@ -25,19 +25,21 @@ export const SignalDetailScreen = ({ route, navigation }) => {
   }, [navigation]);
 
   useEffect(() => {
+    let isMounted = true;
+    const fetchSignalDetail = async () => {
+      setIsLoading(true);
+      try {
+        const response = await client.get(`/signals/${signalId}`);
+        if (isMounted) setSignal(response.data.data);
+      } catch (e) {
+        console.log('Error fetching signal:', e);
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    };
     fetchSignalDetail();
+    return () => { isMounted = false; };
   }, [signalId]);
-
-  const fetchSignalDetail = async () => {
-    setIsLoading(true);
-    try {
-      const response = await client.get(`/signals/${signalId}`);
-      setSignal(response.data.data);
-    } catch (e) {
-      console.log('Error fetching signal:', e);
-    }
-    setIsLoading(false);
-  };
 
   if (isLoading || !signal) {
     return (

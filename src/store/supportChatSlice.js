@@ -3,12 +3,17 @@ import { supportChatApi } from '../api/supportChat';
 
 export const createSupportTicket = createAsyncThunk(
   'supportChat/createTicket',
-  async (_, { rejectWithValue }) => {
+  async (request = {}, { rejectWithValue }) => {
     try {
+      const {
+        subject = 'AI Chatbot Support Request',
+        description = 'User was redirected from AI chatbot. Needs human support.',
+        source = 'ai_chatbot',
+      } = request || {};
       const res = await supportChatApi.createTicket(
-        'AI Chatbot Support Request',
-        'User was redirected from AI chatbot. Needs human support.',
-        'ai_chatbot'
+        subject,
+        description,
+        source,
       );
       return res.data.data;
     } catch (err) {
@@ -89,19 +94,20 @@ const supportChatSlice = createSlice({
       })
       .addCase(createSupportTicket.rejected, (s, a) => { s.loading = false; s.error = a.payload; })
 
-      .addCase(loadSupportTickets.pending, (s) => { s.loading = true; })
+      .addCase(loadSupportTickets.pending, (s) => { s.loading = true; s.error = null; })
       .addCase(loadSupportTickets.fulfilled, (s, a) => { s.loading = false; s.tickets = a.payload; })
       .addCase(loadSupportTickets.rejected, (s, a) => { s.loading = false; s.error = a.payload; })
 
-      .addCase(loadSupportMessages.pending, (s) => { s.loading = true; })
+      .addCase(loadSupportMessages.pending, (s) => { s.loading = true; s.error = null; })
       .addCase(loadSupportMessages.fulfilled, (s, a) => {
         s.loading = false;
         s.currentTicket = a.payload.ticket;
+        s.ticketId = a.payload.ticket?.id || s.ticketId;
         s.messages = a.payload.replies || [];
       })
       .addCase(loadSupportMessages.rejected, (s, a) => { s.loading = false; s.error = a.payload; })
 
-      .addCase(sendSupportMessage.pending, (s) => { s.sending = true; })
+      .addCase(sendSupportMessage.pending, (s) => { s.sending = true; s.error = null; })
       .addCase(sendSupportMessage.fulfilled, (s, a) => {
         s.sending = false;
         if (a.payload) {

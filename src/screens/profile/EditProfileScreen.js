@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   TextInput,
+  Image,
   Modal,
   FlatList,
   KeyboardAvoidingView,
@@ -22,45 +23,16 @@ import client from '../../api/client';
 import { triggerHaptic } from '../../utils/haptics';
 import { setUser } from '../../store/authSlice';
 import { storage } from '../../utils/storage';
-
-const COUNTRY_DATA = {
-  'Pakistan': { code: '+92', flag: '🇵🇰' },
-  'United Arab Emirates': { code: '+971', flag: '🇦🇪' },
-  'Saudi Arabia': { code: '+966', flag: '🇸🇦' },
-  'United States': { code: '+1', flag: '🇺🇸' },
-  'United Kingdom': { code: '+44', flag: '🇬🇧' },
-  'India': { code: '+91', flag: '🇮🇳' },
-  'Canada': { code: '+1', flag: '🇨🇦' },
-  'Australia': { code: '+61', flag: '🇦🇺' },
-  'Germany': { code: '+49', flag: '🇩🇪' },
-  'France': { code: '+33', flag: '🇫🇷' },
-  'Turkey': { code: '+90', flag: '🇹🇷' },
-  'Malaysia': { code: '+60', flag: '🇲🇾' },
-  'Singapore': { code: '+65', flag: '🇸🇬' },
-  'Qatar': { code: '+974', flag: '🇶🇦' },
-  'Oman': { code: '+968', flag: '🇴🇲' },
-  'Bahrain': { code: '+973', flag: '🇧🇭' },
-  'Kuwait': { code: '+965', flag: '🇰🇼' },
-  'Bangladesh': { code: '+880', flag: '🇧🇩' },
-  'Sri Lanka': { code: '+94', flag: '🇱🇰' },
-  'South Africa': { code: '+27', flag: '🇿🇦' },
-  'Nigeria': { code: '+234', flag: '🇳🇬' },
-  'Kenya': { code: '+254', flag: '🇰🇪' },
-  'Egypt': { code: '+20', flag: '🇪🇬' },
-};
-
-const COUNTRIES = Object.keys(COUNTRY_DATA);
-
-const CITIES = {
-  'Pakistan': ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Quetta', 'Sialkot', 'Gujranwala'],
-  'United Arab Emirates': ['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Fujairah', 'Ras Al Khaimah', 'Umm Al Quwain'],
-  'United Kingdom': ['London', 'Manchester', 'Birmingham', 'Liverpool', 'Leeds', 'Glasgow', 'Edinburgh', 'Bristol'],
-  'Saudi Arabia': ['Riyadh', 'Jeddah', 'Mecca', 'Medina', 'Dammam', 'Khobar', 'Tabuk', 'Abha'],
-  'India': ['Mumbai', 'Delhi', 'Bangalore', 'Hyderabad', 'Chennai', 'Kolkata', 'Pune', 'Ahmedabad'],
-  'United States': ['New York', 'Los Angeles', 'Chicago', 'Houston', 'Phoenix', 'Philadelphia', 'San Antonio', 'San Diego', 'Dallas', 'San Jose'],
-  'Canada': ['Toronto', 'Vancouver', 'Montreal', 'Calgary', 'Edmonton', 'Ottawa', 'Winnipeg'],
-  'Australia': ['Sydney', 'Melbourne', 'Brisbane', 'Perth', 'Adelaide', 'Gold Coast'],
-};
+import { AVATAR_PRESETS, findAvatarPreset, findAvatarPresetFromUrl } from '../../constants/avatarPresets';
+import {
+  COUNTRY_DATA,
+  COUNTRIES,
+  formatInternationalPhone,
+  getCitiesForCountry,
+  getCountryDialCode,
+  isCityValidForCountry,
+  stripCountryDialCode,
+} from '../../constants/locationData';
 
 export const EditProfileScreen = ({ navigation }) => {
   const dispatch = useDispatch();
@@ -79,6 +51,9 @@ export const EditProfileScreen = ({ navigation }) => {
   const [demoAccountServer, setDemoAccountServer] = useState('Exness-MT5Trial');
   const [realAccountId, setRealAccountId] = useState('');
   const [realAccountServer, setRealAccountServer] = useState('Exness-MT5Real');
+  const [avatarPreset, setAvatarPreset] = useState(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState(user?.avatar || null);
+  const [avatarModalVisible, setAvatarModalVisible] = useState(false);
 
   const [pickerConfig, setPickerConfig] = useState({ visible: false, type: '', data: [] });
   const [searchQuery, setSearchQuery] = useState('');
@@ -107,22 +82,20 @@ export const EditProfileScreen = ({ navigation }) => {
       setName(u.name || '');
       const userCountry = u.country || 'Pakistan';
       setCountry(userCountry);
-      setCountryCode(COUNTRY_DATA[userCountry]?.code || '+92');
+      setCountryCode(getCountryDialCode(userCountry) || '+92');
       setCity(u.city || '');
 
-      let rawPhone = u.phone || '';
-      let rawWhatsapp = u.whatsapp || '';
-      Object.values(COUNTRY_DATA).forEach(({ code }) => {
-        rawPhone = rawPhone.replace(code, '').trim();
-        rawWhatsapp = rawWhatsapp.replace(code, '').trim();
-      });
-      setPhone(rawPhone.replace(/[^0-9]/g, ''));
-      setWhatsapp(rawWhatsapp.replace(/[^0-9]/g, '') || rawPhone.replace(/[^0-9]/g, ''));
+      const rawPhone = stripCountryDialCode(u.phone, userCountry);
+      const rawWhatsapp = stripCountryDialCode(u.whatsapp, userCountry);
+      setPhone(rawPhone);
+      setWhatsapp(rawWhatsapp || rawPhone);
 
       setDemoAccountId((u.demo_account_id || '').replace(/[^0-9]/g, ''));
       setDemoAccountServer(u.demo_account_server || 'Exness-MT5Trial');
       setRealAccountId((u.real_account_id || '').replace(/[^0-9]/g, ''));
       setRealAccountServer(u.real_account_server || 'Exness-MT5Real');
+      setAvatarPreviewUrl(u.avatar || null);
+      setAvatarPreset(findAvatarPresetFromUrl(u.avatar)?.id || null);
     } catch (e) {
       console.log('Error loading profile');
     }
@@ -134,12 +107,24 @@ export const EditProfileScreen = ({ navigation }) => {
       Alert.alert('Required', 'Name is required to save your profile.');
       return;
     }
+    if (!country || !getCountryDialCode(country)) {
+      Alert.alert('Required', 'Please select a valid country.');
+      return;
+    }
+    if (!isCityValidForCountry(country, city)) {
+      Alert.alert('Invalid City', 'Please select a city for the chosen country.');
+      return;
+    }
+    if (phone.replace(/\D/g, '').length < 7) {
+      Alert.alert('Invalid Phone', 'Please enter a valid phone number for the chosen country.');
+      return;
+    }
 
     setSaving(true);
     triggerHaptic('light');
     try {
-      const cleanPhone = phone.trim() ? `${countryCode} ${phone.trim()}` : '';
-      const cleanWhatsapp = whatsapp.trim() ? `${countryCode} ${whatsapp.trim()}` : cleanPhone;
+      const cleanPhone = formatInternationalPhone(country, phone);
+      const cleanWhatsapp = formatInternationalPhone(country, whatsapp) || cleanPhone;
 
       const res = await client.put('/profile', {
         name: name.trim(),
@@ -151,6 +136,7 @@ export const EditProfileScreen = ({ navigation }) => {
         demo_account_server: demoAccountServer.trim(),
         real_account_id: realAccountId.trim(),
         real_account_server: realAccountServer.trim(),
+        ...(avatarPreset ? { avatar_preset: avatarPreset } : {}),
       });
 
       const updatedUser = res.data?.data?.user;
@@ -183,17 +169,22 @@ export const EditProfileScreen = ({ navigation }) => {
     }
     triggerHaptic('light');
     setSearchQuery('');
-    const cityData = CITIES[country] || ['Capital City', 'Other City'];
+    const cityData = getCitiesForCountry(country);
     setPickerConfig({ visible: true, type: 'city', data: cityData });
   };
 
   const handleSelectOption = (item) => {
     triggerHaptic('light');
     if (pickerConfig.type === 'country') {
+      const countryChanged = item !== country;
       setCountry(item);
-      const code = COUNTRY_DATA[item]?.code || '+92';
+      const code = getCountryDialCode(item);
       setCountryCode(code);
       setCity('');
+      if (countryChanged) {
+        setPhone('');
+        setWhatsapp('');
+      }
     } else {
       setCity(item);
     }
@@ -204,6 +195,8 @@ export const EditProfileScreen = ({ navigation }) => {
     if (!searchQuery.trim()) return pickerConfig.data;
     return pickerConfig.data.filter((item) => item.toLowerCase().includes(searchQuery.toLowerCase()));
   }, [searchQuery, pickerConfig.data]);
+
+  const selectedAvatar = useMemo(() => findAvatarPreset(avatarPreset), [avatarPreset]);
 
   if (loading) {
     return (
@@ -228,6 +221,31 @@ export const EditProfileScreen = ({ navigation }) => {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Profile Avatar</Text>
+          <View style={styles.avatarSection}>
+            <View style={styles.avatarPreviewWrap}>
+              {selectedAvatar ? (
+                <Image source={selectedAvatar.source} style={styles.avatarPreview} />
+              ) : avatarPreviewUrl ? (
+                <Image source={{ uri: avatarPreviewUrl }} style={styles.avatarPreview} />
+              ) : (
+                <View style={[styles.avatarPreview, styles.avatarFallback]}>
+                  <Icon name="account" size={48} color="#0B0E11" />
+                </View>
+              )}
+            </View>
+            <View style={styles.avatarCopy}>
+              <Text style={styles.avatarTitle}>{selectedAvatar?.label || 'Choose your look'}</Text>
+              <Text style={styles.avatarSubtitle}>Select from 44 profile avatars. Your choice appears across profile and chat.</Text>
+              <TouchableOpacity style={styles.avatarChooseBtn} onPress={() => setAvatarModalVisible(true)}>
+                <Icon name="image-multiple-outline" size={18} color="#0B0E11" />
+                <Text style={styles.avatarChooseText}>Choose Avatar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+
         {/* Personal Details */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Personal Details</Text>
@@ -484,6 +502,58 @@ export const EditProfileScreen = ({ navigation }) => {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <Modal
+        visible={avatarModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAvatarModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <TouchableOpacity style={styles.modalDismissArea} activeOpacity={1} onPress={() => setAvatarModalVisible(false)} />
+          <View style={[styles.avatarSheet, { paddingBottom: insets.bottom > 0 ? insets.bottom : 20 }]}>
+            <View style={styles.sheetHeader}>
+              <View>
+                <Text style={styles.sheetTitle}>Choose Avatar</Text>
+                <Text style={styles.avatarSheetSubtitle}>Tap an avatar to select it</Text>
+              </View>
+              <TouchableOpacity onPress={() => setAvatarModalVisible(false)}>
+                <Icon name="close-circle" size={28} color={COLORS.grey} />
+              </TouchableOpacity>
+            </View>
+            <FlatList
+              data={AVATAR_PRESETS}
+              numColumns={4}
+              keyExtractor={(item) => item.id}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.avatarGrid}
+              renderItem={({ item }) => {
+                const isSelected = avatarPreset === item.id;
+                return (
+                  <TouchableOpacity
+                    style={[styles.avatarGridItem, isSelected && styles.avatarGridItemSelected]}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Select ${item.label} avatar`}
+                    onPress={() => {
+                      triggerHaptic('light');
+                      setAvatarPreset(item.id);
+                      setAvatarModalVisible(false);
+                    }}
+                  >
+                    <Image source={item.source} style={styles.avatarGridImage} />
+                    {isSelected && (
+                      <View style={styles.avatarSelectedBadge}>
+                        <Icon name="check" size={14} color="#0B0E11" />
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                );
+              }}
+            />
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -516,6 +586,15 @@ const styles = StyleSheet.create({
   cardHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 16, gap: 10 },
   cardTitle: { fontSize: 16, color: COLORS.white, fontWeight: '800', marginBottom: 16, letterSpacing: 0.5 },
   cardTitleLine: { fontSize: 15, color: COLORS.white, fontWeight: '700' },
+  avatarSection: { flexDirection: 'row', alignItems: 'center' },
+  avatarPreviewWrap: { borderRadius: 44, borderWidth: 3, borderColor: COLORS.gold, padding: 3 },
+  avatarPreview: { width: 78, height: 78, borderRadius: 39 },
+  avatarFallback: { backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' },
+  avatarCopy: { flex: 1, marginLeft: 16 },
+  avatarTitle: { color: COLORS.white, fontSize: 16, fontWeight: '800' },
+  avatarSubtitle: { color: COLORS.grey, fontSize: 11, lineHeight: 16, marginTop: 4 },
+  avatarChooseBtn: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: COLORS.gold, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8, marginTop: 10 },
+  avatarChooseText: { color: '#0B0E11', fontSize: 12, fontWeight: '800' },
 
   field: { marginBottom: 16 },
   rowFields: { flexDirection: 'row' },
@@ -594,6 +673,13 @@ const styles = StyleSheet.create({
     minHeight: '50%',
     padding: 20,
   },
+  avatarSheet: { backgroundColor: '#12161A', borderTopLeftRadius: 24, borderTopRightRadius: 24, height: '72%', padding: 20 },
+  avatarSheetSubtitle: { color: COLORS.grey, fontSize: 12, marginTop: 3 },
+  avatarGrid: { paddingTop: 4, paddingBottom: 24 },
+  avatarGridItem: { width: '23%', aspectRatio: 1, margin: '1%', borderRadius: 14, borderWidth: 2, borderColor: '#1E2329', overflow: 'hidden' },
+  avatarGridItemSelected: { borderColor: COLORS.gold },
+  avatarGridImage: { width: '100%', height: '100%' },
+  avatarSelectedBadge: { position: 'absolute', right: 4, bottom: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' },
   sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   sheetTitle: { fontSize: 18, color: COLORS.white, fontWeight: '800' },
 

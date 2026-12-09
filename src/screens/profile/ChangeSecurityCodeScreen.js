@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Alert } from 'react-native';
+import { Text, StyleSheet, ScrollView, TextInput, Alert } from 'react-native';
 import { COLORS } from '../../theme/colors';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { SPACING } from '../../theme/spacing';
@@ -21,13 +21,16 @@ export const ChangeSecurityCodeScreen = ({ navigation }) => {
       Alert.alert('Error', 'Security codes do not match');
       return;
     }
-    if (newCode.length !== 6 || !/^\d{6}$/.test(newCode)) {
-      Alert.alert('Error', 'Security code must be exactly 6 digits');
+    if (!/^[A-Z0-9]{8}$/.test(newCode) || !/^[A-Z0-9]{8}$/.test(currentCode)) {
+      Alert.alert('Error', 'Security codes must be exactly 8 letters or numbers');
       return;
     }
     setLoading(true);
     try {
-      await client.put('/profile', { current_security_code: currentCode, security_code: newCode });
+      await client.put('/change-security-code', {
+        current_security_code: currentCode,
+        new_security_code: newCode,
+      });
       Alert.alert('Success', 'Security code changed successfully', [{ text: 'OK', onPress: () => navigation.goBack() }]);
     } catch (e) {
       Alert.alert('Error', e.response?.data?.message || 'Failed to change security code');
@@ -39,15 +42,15 @@ export const ChangeSecurityCodeScreen = ({ navigation }) => {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.title}>Change Security Code</Text>
-      <Text style={styles.subtitle}>Enter your current security code and set a new 6-digit code.</Text>
+      <Text style={styles.subtitle}>Enter your current security code and set a new 8-character code.</Text>
 
       <Text style={styles.label}>Current Security Code</Text>
       <TextInput
         style={styles.input}
         value={currentCode}
-        onChangeText={(t) => setCurrentCode(t.replace(/[^0-9]/g, ''))}
-        keyboardType="numeric"
-        maxLength={6}
+        onChangeText={(t) => setCurrentCode(t.replace(/[^a-z0-9]/gi, '').toUpperCase())}
+        autoCapitalize="characters"
+        maxLength={8}
         secureTextEntry
         placeholder="Enter current code"
         placeholderTextColor={COLORS.grey}
@@ -57,11 +60,11 @@ export const ChangeSecurityCodeScreen = ({ navigation }) => {
       <TextInput
         style={styles.input}
         value={newCode}
-        onChangeText={(t) => setNewCode(t.replace(/[^0-9]/g, ''))}
-        keyboardType="numeric"
-        maxLength={6}
+        onChangeText={(t) => setNewCode(t.replace(/[^a-z0-9]/gi, '').toUpperCase())}
+        autoCapitalize="characters"
+        maxLength={8}
         secureTextEntry
-        placeholder="Enter new 6-digit code"
+        placeholder="Enter new 8-character code"
         placeholderTextColor={COLORS.grey}
       />
 
@@ -69,9 +72,9 @@ export const ChangeSecurityCodeScreen = ({ navigation }) => {
       <TextInput
         style={styles.input}
         value={confirmCode}
-        onChangeText={(t) => setConfirmCode(t.replace(/[^0-9]/g, ''))}
-        keyboardType="numeric"
-        maxLength={6}
+        onChangeText={(t) => setConfirmCode(t.replace(/[^a-z0-9]/gi, '').toUpperCase())}
+        autoCapitalize="characters"
+        maxLength={8}
         secureTextEntry
         placeholder="Confirm new code"
         placeholderTextColor={COLORS.grey}

@@ -177,7 +177,7 @@ export const OnboardingScreen = ({ onFinish }) => {
         useNativeDriver: true,
       }),
     ]).start();
-  }, []);
+  }, [bottomSlideAnim, screenFadeAnim]);
 
   const onViewableItemsChanged = useRef(({ viewableItems }) => {
     if (viewableItems && viewableItems.length > 0) {

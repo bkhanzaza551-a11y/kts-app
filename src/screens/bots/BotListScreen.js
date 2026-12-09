@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, T
 import { useDispatch, useSelector } from 'react-redux';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fetchBot, toggleAutoTrade } from '../../store/botSlice';
+import { fetchBot } from '../../store/botSlice';
 import { formatWinRate } from '../../utils/formatters';
 import { useCurrency } from '../../context/CurrencyContext';
 import { Skeleton } from '../../components/common/Skeleton';
@@ -24,12 +24,6 @@ export const BotListScreen = ({ navigation }) => {
     setRefreshing(true);
     await dispatch(fetchBot());
     setRefreshing(false);
-  };
-
-  const handleToggle = () => {
-    dispatch(toggleAutoTrade()).unwrap().catch(e =>
-      Alert.alert('Error', e?.message || 'Failed to toggle auto-trade')
-    );
   };
 
   const handleBuyWhatsApp = () => {
@@ -219,13 +213,11 @@ export const BotListScreen = ({ navigation }) => {
               </View>
               <View style={styles.statBox}>
                 <Text style={styles.statLabel}>Auto Trade</Text>
-                <TouchableOpacity onPress={handleToggle}>
-                  <View style={[styles.autoTradeBadge, { backgroundColor: bot.auto_trade ? 'rgba(0,200,83,0.15)' : 'rgba(255,68,68,0.15)' }]}>
-                    <Text style={[styles.autoTradeText, { color: bot.auto_trade ? COLORS.green : COLORS.red }]}>
-                      {bot.auto_trade ? 'ON' : 'OFF'}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
+                <View style={[styles.autoTradeBadge, { backgroundColor: bot.auto_trade ? 'rgba(0,200,83,0.15)' : 'rgba(255,68,68,0.15)' }]}>
+                  <Text style={[styles.autoTradeText, { color: bot.auto_trade ? COLORS.green : COLORS.red }]}>
+                    {bot.auto_trade ? 'ON' : 'OFF'}
+                  </Text>
+                </View>
               </View>
             </View>
           </View>

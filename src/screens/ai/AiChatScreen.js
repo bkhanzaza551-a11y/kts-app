@@ -49,7 +49,7 @@ const TypingIndicator = () => {
     );
     loop.start();
     return () => loop.stop();
-  }, []);
+  }, [anim1, anim2, anim3]);
 
   return (
     <View style={styles.typingContainer}>
@@ -111,7 +111,7 @@ export default function AiChatScreen({ navigation }) {
     if (isLoggedIn && token) {
       dispatch(loadChatHistory());
     }
-  }, [isLoggedIn, token]);
+  }, [isLoggedIn, token, dispatch]);
 
   useEffect(() => {
     if (messages.length > 0 || loading) {
@@ -138,7 +138,7 @@ export default function AiChatScreen({ navigation }) {
     );
     pulseLoop.start();
     return () => pulseLoop.stop();
-  }, []);
+  }, [pulseScale]);
 
   const handleSend = (textMsg) => {
     const messageText = typeof textMsg === 'string' ? textMsg : input;
@@ -163,15 +163,19 @@ export default function AiChatScreen({ navigation }) {
     );
   };
 
-  const submitReport = (message, reason) => {
+  const submitReport = async (message, reason) => {
     triggerHaptic('light');
-    // TODO: message.id is the FlatList array index, not a real server ID.
-    // The AI chat response does not return a unique message ID.
-    // Once the backend returns message IDs, use message.id here.
-    if (message.id != null) {
-      dispatch(reportMessage({ messageId: message.id, reason }));
+    if (message.id == null) {
+      Alert.alert('Report Unavailable', 'This older message cannot be reported because it has no server record.');
+      return;
     }
-    Alert.alert('Thank You', 'Your report has been submitted and will be reviewed.');
+
+    try {
+      await dispatch(reportMessage({ messageId: message.id, reason })).unwrap();
+      Alert.alert('Thank You', 'Your report has been submitted and will be reviewed.');
+    } catch (reportError) {
+      Alert.alert('Report Failed', reportError || 'Unable to submit this report.');
+    }
   };
 
   const handleConnectSupport = async () => {

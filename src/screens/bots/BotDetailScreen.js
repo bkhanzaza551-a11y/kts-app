@@ -8,7 +8,8 @@ import { SPACING, RADIUS } from '../../theme/spacing';
 import { Card } from '../../components/common/Card';
 import { Badge } from '../../components/common/Badge';
 import { Button } from '../../components/common/Button';
-import { fetchBot, toggleAutoTrade, clearBot } from '../../store/botSlice';
+import { fetchBot, clearBot } from '../../store/botSlice';
+import { botApi } from '../../api/bots';
 import { formatWinRate } from '../../utils/formatters';
 import { useCurrency } from '../../context/CurrencyContext';
 import { RiskDisclaimer } from '../../components/common/RiskDisclaimer';
@@ -63,6 +64,9 @@ export const BotDetailScreen = ({ navigation }) => {
 
     try {
       const url = await botApi.getDownloadUrl();
+      if (!url) {
+        throw new Error('The secure download link could not be created.');
+      }
       const supported = await Linking.canOpenURL(url).catch(() => true);
       if (supported) {
         await Linking.openURL(url);
@@ -199,9 +203,6 @@ export const BotDetailScreen = ({ navigation }) => {
 
         <View style={styles.actions}>
           <Button title="Trade History" variant="outline" onPress={() => navigation.navigate('BotTrades')} />
-          <Button title={bot.auto_trade ? 'Disable Auto Trade' : 'Enable Auto Trade'}
-            variant={bot.auto_trade ? 'outline' : 'primary'}
-            onPress={() => dispatch(toggleAutoTrade())} />
         </View>
 
         <TouchableOpacity style={styles.buyBtn} onPress={handleBuyWhatsApp}>

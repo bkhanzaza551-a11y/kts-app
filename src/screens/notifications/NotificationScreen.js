@@ -251,7 +251,7 @@ export const NotificationScreen = ({ navigation }) => {
       ) : (
         <FlatList
           data={filteredItems}
-          keyExtractor={(item) => String(item.id || Math.random())}
+          keyExtractor={(item, index) => String(item.id || `notification-${index}`)}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           renderItem={renderItem}

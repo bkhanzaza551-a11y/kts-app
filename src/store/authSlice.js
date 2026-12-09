@@ -75,6 +75,7 @@ const authSlice = createSlice({
     isOtpPending: false,
     isEmailVerificationPending: false,
     isSecurityCodePending: false,
+    securityChallengeToken: null,
     pendingEmail: null,
     pendingOtp: null,
     error: null,
@@ -89,6 +90,46 @@ const authSlice = createSlice({
     clearPendingOtp: (state) => { state.pendingOtp = null; },
     setUser: (state, action) => { state.user = action.payload; },
     clearEmailVerification: (state) => { state.isEmailVerificationPending = false; state.pendingEmail = null; },
+    cancelLoginOtp: (state) => {
+      state.isOtpPending = false;
+      state.pendingOtp = null;
+      state.pendingEmail = null;
+      state.user = null;
+      state.error = null;
+    },
+    cancelSecurityChallenge: (state) => {
+      state.isSecurityCodePending = false;
+      state.securityChallengeToken = null;
+      state.isOtpPending = false;
+      state.pendingOtp = null;
+      state.pendingEmail = null;
+      state.user = null;
+      state.error = null;
+    },
+    accountDeleted: (state) => {
+      state.user = null;
+      state.token = null;
+      state.isLoggedIn = false;
+      state.isOtpPending = false;
+      state.isEmailVerificationPending = false;
+      state.isSecurityCodePending = false;
+      state.securityChallengeToken = null;
+      state.pendingEmail = null;
+      state.pendingOtp = null;
+      state.error = null;
+    },
+    sessionExpired: (state) => {
+      state.user = null;
+      state.token = null;
+      state.isLoggedIn = false;
+      state.isOtpPending = false;
+      state.isEmailVerificationPending = false;
+      state.isSecurityCodePending = false;
+      state.securityChallengeToken = null;
+      state.pendingEmail = null;
+      state.pendingOtp = null;
+      state.error = 'Your session expired. Please sign in again.';
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -98,8 +139,17 @@ const authSlice = createSlice({
         s.error = null;
         const d = a.payload.data || a.payload;
         const { token, user, requires_otp, requires_security_code } = d;
-        if (requires_otp) { s.isOtpPending = true; s.user = d.user; if (d.otp) s.pendingOtp = d.otp; }
-        else if (requires_security_code) { s.isSecurityCodePending = true; s.user = d.user; }
+        if (requires_otp) {
+          s.isOtpPending = true;
+          s.user = d.user;
+          s.pendingEmail = d.user?.email || d.email || null;
+          if (d.otp) s.pendingOtp = d.otp;
+        }
+        else if (requires_security_code) {
+          s.isSecurityCodePending = true;
+          s.securityChallengeToken = d.challenge_token;
+          s.user = d.user;
+        }
         else if (token) { s.token = token; s.user = user; s.isLoggedIn = true; storage.setToken(token); storage.setUser(user); }
       })
       .addCase(login.rejected, (s, a) => { s.isLoading = false; s.error = a.payload; })
@@ -136,7 +186,11 @@ const authSlice = createSlice({
       .addCase(verifyOtp.fulfilled, (s, a) => {
         s.isLoading = false;
         const d = a.payload.data || a.payload;
-        if (d.requires_security_code) { s.isSecurityCodePending = true; s.isOtpPending = false; }
+        if (d.requires_security_code) {
+          s.isSecurityCodePending = true;
+          s.securityChallengeToken = d.challenge_token;
+          s.isOtpPending = false;
+        }
         else if (d.token) { s.token = d.token; s.user = d.user; s.isLoggedIn = true; s.isOtpPending = false; storage.setToken(d.token); storage.setUser(d.user); }
       })
       .addCase(verifyOtp.rejected, (s, a) => { s.isLoading = false; s.error = a.payload; })
@@ -167,6 +221,7 @@ const authSlice = createSlice({
         const d = a.payload.data || a.payload;
         s.token = d.token; s.user = d.user; s.isLoggedIn = true;
         s.isSecurityCodePending = false; s.isOtpPending = false;
+        s.securityChallengeToken = null;
         storage.setToken(d.token); storage.setUser(d.user);
       })
       .addCase(verifySecurityCode.rejected, (s, a) => { s.isLoading = false; s.error = a.payload; })
@@ -177,10 +232,21 @@ const authSlice = createSlice({
       .addCase(logout.fulfilled, (s) => {
         s.user = null; s.token = null; s.isLoggedIn = false;
         s.isOtpPending = false; s.isEmailVerificationPending = false;
-        s.isSecurityCodePending = false; s.pendingEmail = null; s.pendingOtp = null;
+        s.isSecurityCodePending = false; s.securityChallengeToken = null; s.pendingEmail = null; s.pendingOtp = null;
       });
   },
 });
 
-export const { setOnboarded, setToken, clearError, clearPendingOtp, setUser, clearEmailVerification } = authSlice.actions;
+export const {
+  setOnboarded,
+  setToken,
+  clearError,
+  clearPendingOtp,
+  setUser,
+  clearEmailVerification,
+  cancelLoginOtp,
+  cancelSecurityChallenge,
+  accountDeleted,
+  sessionExpired,
+} = authSlice.actions;
 export default authSlice.reducer;

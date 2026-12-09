@@ -19,7 +19,7 @@ const CATEGORY_ICONS = {
 
 export const NotificationSettingsScreen = ({ navigation }) => {
   const dispatch = useDispatch();
-  const { settings, grouped, isLoading } = useSelector((s) => s.notificationSettings);
+  const { settings, grouped, isLoading, error } = useSelector((s) => s.notificationSettings);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -55,7 +55,16 @@ export const NotificationSettingsScreen = ({ navigation }) => {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        {Object.keys(grouped || {}).filter(cat => cat !== 'bots').map((category) => {
+        {error ? (
+          <View style={styles.errorCard}>
+            <Icon name="alert-circle-outline" size={20} color={COLORS.red} />
+            <Text style={styles.errorText}>{error}</Text>
+            <TouchableOpacity onPress={() => dispatch(fetchNotificationSettings())}>
+              <Text style={styles.retryText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+        {Object.keys(grouped || {}).map((category) => {
           const categorySettings = grouped[category] || [];
           if (!Array.isArray(categorySettings)) return null;
           const enabledCount = categorySettings.filter(s => s.is_enabled).length;
@@ -120,5 +129,8 @@ const styles = StyleSheet.create({
   settingInfo: { flex: 1, paddingRight: 16 },
   settingName: { fontSize: 15, color: COLORS.white, fontWeight: '600' },
   settingDesc: { fontSize: 12, color: '#888', marginTop: 4 },
+  errorCard: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(246,70,93,0.1)', borderWidth: 1, borderColor: 'rgba(246,70,93,0.3)', borderRadius: 12, padding: 12, marginBottom: 16 },
+  errorText: { flex: 1, color: '#FF9AA8', fontSize: 12 },
+  retryText: { color: COLORS.gold, fontSize: 12, fontWeight: '800' },
 });
 

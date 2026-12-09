@@ -54,6 +54,15 @@ describe('Mobile Input Validators', () => {
     });
   });
 
+  describe('validateSecurityCode', () => {
+    it('requires exactly 8 characters to match the API contract', () => {
+      expect(validateSecurityCode('')).toBe('Security code is required');
+      expect(validateSecurityCode('1234')).toBe('Security code must be exactly 8 characters');
+      expect(validateSecurityCode('123456789')).toBe('Security code must be exactly 8 characters');
+      expect(validateSecurityCode('A1B2C3D4')).toBeNull();
+    });
+  });
+
   describe('validateConfirmPassword', () => {
     it('ensures password matches confirm password', () => {
       expect(validateConfirmPassword('pass1', 'pass2')).toBe('Passwords do not match');

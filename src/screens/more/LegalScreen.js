@@ -13,7 +13,24 @@ export const LegalScreen = ({ route }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let isMounted = true;
+    const fetchPage = async () => {
+      try {
+        const res = await client.get(`/legal/${targetSlug}`);
+        if (isMounted) setContent(res.data.data);
+      } catch (e) {
+        if (isMounted) {
+          setContent({
+            title: targetSlug === 'terms-conditions' ? 'Terms & Conditions' : 'Privacy Policy',
+            content: 'Official legal documentation for KTS Markets. For complete details, visit our website or contact support.',
+          });
+        }
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
     fetchPage();
+    return () => { isMounted = false; };
   }, [targetSlug]);
 
   const stripHtml = (html) => {
@@ -24,19 +41,6 @@ export const LegalScreen = ({ route }) => {
       .replace(/<[^>]+>/g, '\n')
       .replace(/\n\s*\n/g, '\n\n')
       .trim();
-  };
-
-  const fetchPage = async () => {
-    try {
-      const res = await client.get(`/legal/${targetSlug}`);
-      setContent(res.data.data);
-    } catch (e) {
-      setContent({ 
-        title: targetSlug === 'terms-conditions' ? 'Terms & Conditions' : 'Privacy Policy', 
-        content: 'Official legal documentation for KTS Markets. For complete details, visit our website or contact support.' 
-      });
-    }
-    setLoading(false);
   };
 
   if (loading) {

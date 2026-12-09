@@ -245,9 +245,7 @@ const styles = StyleSheet.create({
     cardTitle: { fontSize: 15, color: '#FFD700', fontWeight: '700', marginLeft: 8 },
   exnessBtn: { backgroundColor: '#FFD700', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 14, borderRadius: 12, marginHorizontal: 16, marginBottom: 16, gap: 8, elevation: 4, shadowColor: '#FFD700', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 4 },
   exnessBtnText: { color: '#0B0E11', fontSize: 15, fontWeight: '800', letterSpacing: 0.5 },
-  timeline: { paddingHorizontal: 16 },
-  
-  timeline: { paddingLeft: 4 },
+  timeline: { paddingHorizontal: 16, paddingLeft: 4 },
   stepRow: { flexDirection: 'row', minHeight: 60 },
   stepIndicator: { alignItems: 'center', marginRight: 16 },
   stepNumBg: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFD700', alignItems: 'center', justifyContent: 'center', zIndex: 2 },

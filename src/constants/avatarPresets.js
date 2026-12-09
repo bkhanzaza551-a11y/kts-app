@@ -1,0 +1,53 @@
+export const AVATAR_PRESETS = [
+  { id: 'anime-boy', label: 'Anime Boy', source: require('../../assets/avatars/anime-boy.png') },
+  { id: 'anime-cat-girl', label: 'Anime Cat Girl', source: require('../../assets/avatars/anime-cat-girl.png') },
+  { id: 'ape-captain', label: 'Ape Captain', source: require('../../assets/avatars/ape-captain.png') },
+  { id: 'ape-suit', label: 'Ape Suit', source: require('../../assets/avatars/ape-suit.png') },
+  { id: 'astronaut', label: 'Astronaut', source: require('../../assets/avatars/astronaut.png') },
+  { id: 'bull', label: 'Bull', source: require('../../assets/avatars/bull.png') },
+  { id: 'cat-laser', label: 'Laser Cat', source: require('../../assets/avatars/cat-laser.png') },
+  { id: 'clay-ape', label: 'Clay Ape', source: require('../../assets/avatars/clay-ape.png') },
+  { id: 'clay-cat', label: 'Clay Cat', source: require('../../assets/avatars/clay-cat.png') },
+  { id: 'cow', label: 'Cow', source: require('../../assets/avatars/cow.png') },
+  { id: 'degen-duck', label: 'Degen Duck', source: require('../../assets/avatars/degen-duck.png') },
+  { id: 'doge', label: 'Doge', source: require('../../assets/avatars/doge.png') },
+  { id: 'ghost', label: 'Ghost', source: require('../../assets/avatars/ghost.png') },
+  { id: 'goblin', label: 'Goblin', source: require('../../assets/avatars/goblin.png') },
+  { id: 'milady', label: 'Milady', source: require('../../assets/avatars/milady.png') },
+  { id: 'mushroom', label: 'Mushroom', source: require('../../assets/avatars/mushroom.png') },
+  { id: 'penguin', label: 'Penguin', source: require('../../assets/avatars/penguin.png') },
+  { id: 'pepe-chain', label: 'Pepe Chain', source: require('../../assets/avatars/pepe-chain.png') },
+  { id: 'pepe-wizard', label: 'Pepe Wizard', source: require('../../assets/avatars/pepe-wizard.png') },
+  { id: 'pixel-alien', label: 'Pixel Alien', source: require('../../assets/avatars/pixel-alien.png') },
+  { id: 'pixel-wizard', label: 'Pixel Wizard', source: require('../../assets/avatars/pixel-wizard.png') },
+  { id: 'pixel-zombie', label: 'Pixel Zombie', source: require('../../assets/avatars/pixel-zombie.png') },
+  { id: 'punk-pixel-2', label: 'Pixel Punk 2', source: require('../../assets/avatars/punk-pixel-2.png') },
+  { id: 'punk-pixel', label: 'Pixel Punk', source: require('../../assets/avatars/punk-pixel.png') },
+  { id: 'robot', label: 'Robot', source: require('../../assets/avatars/robot.png') },
+  { id: 'sketch-frog', label: 'Sketch Frog', source: require('../../assets/avatars/sketch-frog.png') },
+  { id: 'skull', label: 'Skull', source: require('../../assets/avatars/skull.png') },
+  { id: 'sticker-bear', label: 'Bear', source: require('../../assets/avatars/sticker-bear.png') },
+  { id: 'sticker-bee', label: 'Bee', source: require('../../assets/avatars/sticker-bee.png') },
+  { id: 'sticker-chad', label: 'Chad', source: require('../../assets/avatars/sticker-chad.png') },
+  { id: 'sticker-dino', label: 'Dino', source: require('../../assets/avatars/sticker-dino.png') },
+  { id: 'sticker-doge-space', label: 'Space Doge', source: require('../../assets/avatars/sticker-doge-space.png') },
+  { id: 'sticker-fox', label: 'Fox', source: require('../../assets/avatars/sticker-fox.png') },
+  { id: 'sticker-knight', label: 'Knight', source: require('../../assets/avatars/sticker-knight.png') },
+  { id: 'sticker-lizard', label: 'Lizard', source: require('../../assets/avatars/sticker-lizard.png') },
+  { id: 'sticker-monkey-vr', label: 'VR Monkey', source: require('../../assets/avatars/sticker-monkey-vr.png') },
+  { id: 'sticker-octopus', label: 'Octopus', source: require('../../assets/avatars/sticker-octopus.png') },
+  { id: 'sticker-pumpkin', label: 'Pumpkin', source: require('../../assets/avatars/sticker-pumpkin.png') },
+  { id: 'sticker-rabbit', label: 'Rabbit', source: require('../../assets/avatars/sticker-rabbit.png') },
+  { id: 'sticker-shark', label: 'Shark', source: require('../../assets/avatars/sticker-shark.png') },
+  { id: 'sticker-sloth', label: 'Sloth', source: require('../../assets/avatars/sticker-sloth.png') },
+  { id: 'sticker-wojak-sad', label: 'Sad Wojak', source: require('../../assets/avatars/sticker-wojak-sad.png') },
+  { id: 'voxel-frog', label: 'Voxel Frog', source: require('../../assets/avatars/voxel-frog.png') },
+  { id: 'wojak-happy', label: 'Happy Wojak', source: require('../../assets/avatars/wojak-happy.png') },
+];
+
+export const findAvatarPreset = (id) => AVATAR_PRESETS.find((avatar) => avatar.id === id) || null;
+
+export const findAvatarPresetFromUrl = (url) => {
+  if (!url || typeof url !== 'string') return null;
+  return AVATAR_PRESETS.find((avatar) => url.includes(`/avatars/presets/${avatar.id}.png`)) || null;
+};
