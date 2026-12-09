@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { storage } from '../utils/storage';
 
 const CURRENCIES = {
@@ -21,12 +21,10 @@ const CurrencyContext = createContext();
 export const CurrencyProvider = ({ children }) => {
   const [currency, setCurrency] = useState('USD');
   const [rates, setRates] = useState(RATES);
+  const [rateStatus, setRateStatus] = useState('loading');
+  const [ratesUpdatedAt, setRatesUpdatedAt] = useState(null);
 
-  useEffect(() => {
-    loadCurrency();
-  }, []);
-
-  const loadCurrency = async () => {
+  const loadCurrency = useCallback(async () => {
     try {
       const saved = await storage.getCurrency();
       if (saved && CURRENCIES[saved]) {
@@ -35,7 +33,47 @@ export const CurrencyProvider = ({ children }) => {
     } catch (e) {
       console.warn('Failed to load currency:', e);
     }
-  };
+  }, []);
+
+  const applyUsdRates = useCallback((pkrRate, updatedAt) => {
+    const pkr = Number(pkrRate);
+    if (!Number.isFinite(pkr) || pkr <= 0) return false;
+    setRates({
+      USD_USDT: 1,
+      USD_PKR: pkr,
+      USDT_USD: 1,
+      USDT_PKR: pkr,
+      PKR_USD: 1 / pkr,
+      PKR_USDT: 1 / pkr,
+    });
+    setRatesUpdatedAt(updatedAt || Date.now());
+    return true;
+  }, []);
+
+  const loadRates = useCallback(async () => {
+    let cached = null;
+    try {
+      cached = await storage.getFxRates();
+      if (cached?.pkr && applyUsdRates(cached.pkr, cached.updatedAt)) {
+        setRateStatus('cached');
+      }
+
+      const response = await fetch('https://open.er-api.com/v6/latest/USD');
+      if (!response.ok) throw new Error(`FX provider returned ${response.status}`);
+      const payload = await response.json();
+      const pkr = Number(payload?.rates?.PKR);
+      if (!applyUsdRates(pkr, Date.now())) throw new Error('FX provider returned invalid PKR rate');
+      await storage.setFxRates({ pkr, updatedAt: Date.now() });
+      setRateStatus('live');
+    } catch (error) {
+      setRateStatus(cached?.pkr ? 'cached' : 'fallback');
+    }
+  }, [applyUsdRates]);
+
+  useEffect(() => {
+    loadCurrency();
+    loadRates();
+  }, [loadCurrency, loadRates]);
 
   const switchCurrency = async (newCurrency) => {
     if (CURRENCIES[newCurrency]) {
@@ -45,17 +83,20 @@ export const CurrencyProvider = ({ children }) => {
   };
 
   const convert = (amount, from = 'USD') => {
-    if (from === currency) return amount;
+    const numericAmount = Number(amount);
+    if (!Number.isFinite(numericAmount)) return null;
+    if (from === currency) return numericAmount;
     const key = `${from}_${currency}`;
     if (rates[key]) {
-      return amount * rates[key];
+      return numericAmount * rates[key];
     }
-    return amount;
+    return null;
   };
 
   const formatAmount = (amount, from = 'USD') => {
     if (amount == null) return '--';
-    const converted = convert(parseFloat(amount), from);
+    const converted = convert(amount, from);
+    if (!Number.isFinite(converted)) return '--';
     const info = CURRENCIES[currency];
     return `${info.symbol} ${converted.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
@@ -73,6 +114,9 @@ export const CurrencyProvider = ({ children }) => {
       getCurrencies,
       getCurrentCurrency,
       getCurrentCurrencyCode,
+      rateStatus,
+      ratesUpdatedAt,
+      refreshRates: loadRates,
     }}>
       {children}
     </CurrencyContext.Provider>

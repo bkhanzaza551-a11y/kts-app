@@ -7,9 +7,7 @@ import {
   ScrollView,
   RefreshControl,
   Modal,
-  Dimensions,
   Animated,
-  Platform,
   AppState,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +18,6 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { fetchNotifications, fetchUnreadCount } from '../../store/notificationSlice';
 import { fetchLatest } from '../../store/signalSlice';
 import { fetchBot } from '../../store/botSlice';
-import { SPACING } from '../../theme/spacing';
 import { CurrencySwitcher } from '../../components/common/CurrencySwitcher';
 import { SideMenu } from '../../components/common/SideMenu';
 import { AnimatedScreen } from '../../components/common/AnimatedScreen';
@@ -28,8 +25,7 @@ import { RiskDisclaimer } from '../../components/common/RiskDisclaimer';
 import { InteractiveTourGuide } from '../../components/common/InteractiveTourGuide';
 import { storage } from '../../utils/storage';
 import { triggerHaptic } from '../../utils/haptics';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+import { useCurrency } from '../../context/CurrencyContext';
 
 // Display metadata. Prices and changes are populated only from the live quote request.
 const BASE_MARKETS = [
@@ -58,7 +54,7 @@ const BASE_MARKETS = [
     icon: 'bitcoin',
   },
   {
-    id: 'EURUSD',
+    id: 'EURUSDT',
     symbol: 'EUR/USDT',
     name: 'Euro / Tether',
     category: 'forex',
@@ -70,7 +66,7 @@ const BASE_MARKETS = [
     icon: 'currency-eur',
   },
   {
-    id: 'GBPUSD',
+    id: 'GBPUSDT',
     symbol: 'GBP/USDT',
     name: 'British Pound / Tether',
     category: 'forex',
@@ -179,12 +175,13 @@ const BASE_MARKETS = [
   },
 ];
 
-const LIVE_QUOTE_IDS = new Set(['BTCUSDT', 'PAXGUSDT', 'EURUSD', 'GBPUSD']);
+const LIVE_QUOTE_IDS = new Set(['BTCUSDT', 'PAXGUSDT', 'EURUSDT', 'GBPUSDT']);
 const LIVE_MARKET_TEMPLATES = BASE_MARKETS.filter((market) => LIVE_QUOTE_IDS.has(market.id));
 
 export const HomeScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
+  const { formatAmount } = useCurrency();
 
   const { user } = useSelector((s) => s.auth);
   const { latest } = useSelector((s) => s.signals);
@@ -204,9 +201,11 @@ export const HomeScreen = ({ navigation }) => {
   const [liveMarketList, setLiveMarketList] = useState([]);
   const [tickFlashes, setTickFlashes] = useState({}); // { [assetId]: 'up' | 'down' }
   const [connectionStatus, setConnectionStatus] = useState('syncing'); // 'live' | 'syncing' | 'offline'
+  const [lastMarketUpdate, setLastMarketUpdate] = useState(null);
 
   const prevPricesRef = useRef({});
   const pollingIntervalRef = useRef(null);
+  const marketRequestRef = useRef(null);
   const appStateRef = useRef(AppState.currentState);
 
   // Pulse animation for live indicators
@@ -250,43 +249,43 @@ export const HomeScreen = ({ navigation }) => {
   }, [user]);
 
   // Live Market Fetcher (Binance real rates synced to local assets with Gold, Silver & Forex mapping)
-  const fetchMarkets = useCallback(async () => {
-    try {
+  const fetchMarkets = useCallback(() => {
+    if (marketRequestRef.current) return marketRequestRef.current;
+
+    const request = (async () => {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
       setConnectionStatus((prev) => (prev === 'offline' ? 'syncing' : prev));
       const res = await fetch(
-        'https://api.binance.com/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22,%22PAXGUSDT%22,%22EURUSDT%22,%22GBPUSDT%22%5D'
+        'https://api.binance.com/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22,%22PAXGUSDT%22,%22EURUSDT%22,%22GBPUSDT%22%5D',
+        { signal: controller.signal }
       );
       if (!res.ok) {
-        setConnectionStatus('offline');
-        return;
+        throw new Error(`Market provider returned ${res.status}`);
       }
       const data = await res.json();
       if (Array.isArray(data)) {
         const flashes = {};
-        const btc = data.find((d) => d.symbol === 'BTCUSDT');
-        const paxg = data.find((d) => d.symbol === 'PAXGUSDT');
-        const eur = data.find((d) => d.symbol === 'EURUSDT');
-        const gbp = data.find((d) => d.symbol === 'GBPUSDT');
+        const quotesBySymbol = Object.fromEntries(data.map((quote) => [quote.symbol, quote]));
+        const now = Date.now();
 
         const resolvedMarkets = LIVE_MARKET_TEMPLATES.map((item) => {
-            let updatedPrice = null;
-            let updatedChange = null;
+          const apiSymbol = item.id;
+          const quote = quotesBySymbol[apiSymbol];
+          if (!quote) return null;
 
-            if (item.id === 'BTCUSDT' && btc) {
-              updatedPrice = Number(btc.lastPrice);
-              updatedChange = Number(btc.priceChangePercent);
-            } else if (item.id === 'PAXGUSDT' && paxg) {
-              updatedPrice = Number(paxg.lastPrice);
-              updatedChange = Number(paxg.priceChangePercent);
-            } else if (item.id === 'EURUSD' && eur) {
-              updatedPrice = Number(eur.lastPrice);
-              updatedChange = Number(eur.priceChangePercent);
-            } else if (item.id === 'GBPUSD' && gbp) {
-              updatedPrice = Number(gbp.lastPrice);
-              updatedChange = Number(gbp.priceChangePercent);
-            }
+          const updatedPrice = Number(quote.lastPrice);
+          const updatedChange = Number(quote.priceChangePercent);
+          const bid = Number(quote.bidPrice);
+          const ask = Number(quote.askPrice);
+          const quoteVolume = Number(quote.quoteVolume);
+          const closeTime = Number(quote.closeTime);
+          const isFresh = Number.isFinite(closeTime) && Math.abs(now - closeTime) <= 5 * 60 * 1000;
+          const isTradable = [updatedPrice, updatedChange, bid, ask].every(Number.isFinite)
+            && updatedPrice > 0 && bid > 0 && ask > 0;
 
-            if (updatedPrice !== null) {
+          if (isFresh && isTradable) {
               const prevPrice = prevPricesRef.current[item.id];
               if (prevPrice !== undefined && updatedPrice !== prevPrice) {
                 flashes[item.id] = updatedPrice > prevPrice ? 'up' : 'down';
@@ -296,13 +295,20 @@ export const HomeScreen = ({ navigation }) => {
               return {
                 ...item,
                 price: updatedPrice,
-                change: updatedChange ?? item.change,
+                change: updatedChange,
+                bid,
+                ask,
+                closeTime,
+                vol: Number.isFinite(quoteVolume)
+                  ? `${Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(quoteVolume)} USDT`
+                  : '—',
               };
-            }
+          }
           return null;
         }).filter(Boolean);
 
         setLiveMarketList(resolvedMarkets);
+        if (resolvedMarkets.length > 0) setLastMarketUpdate(new Date());
 
         if (Object.keys(flashes).length > 0) {
           setTickFlashes(flashes);
@@ -312,9 +318,17 @@ export const HomeScreen = ({ navigation }) => {
         }
         setConnectionStatus(resolvedMarkets.length > 0 ? 'live' : 'offline');
       }
-    } catch (e) {
-      setConnectionStatus('offline');
-    }
+      } catch (e) {
+        setConnectionStatus('offline');
+      } finally {
+        clearTimeout(timeout);
+      }
+    })().finally(() => {
+      if (marketRequestRef.current === request) marketRequestRef.current = null;
+    });
+
+    marketRequestRef.current = request;
+    return request;
   }, []);
 
   // Screen Focus Lifecycle & Smart Battery-Saving Polling Management
@@ -382,6 +396,10 @@ export const HomeScreen = ({ navigation }) => {
   }, [activeMarketTab, liveMarketList]);
 
   const featuredSignal = Array.isArray(latest) ? latest[0] : null;
+  const marketBreadth = liveMarketList.length > 0
+    ? Math.round((liveMarketList.filter((asset) => Number(asset.change) >= 0).length / liveMarketList.length) * 100)
+    : 0;
+  const bearishBreadth = 100 - marketBreadth;
   const signalPair = featuredSignal?.pair || featuredSignal?.symbol || 'Market';
   const signalDirection = featuredSignal?.direction
     ? String(featuredSignal.direction).toUpperCase()
@@ -554,10 +572,7 @@ export const HomeScreen = ({ navigation }) => {
                     {isBalanceHidden
                       ? '••••••••••'
                       : hasEquity
-                        ? `$${Number(bot.equity).toLocaleString('en-US', {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}`
+                        ? formatAmount(Number(bot.equity))
                         : '—'}
                   </Text>
                 </View>
@@ -570,10 +585,7 @@ export const HomeScreen = ({ navigation }) => {
                   />
                   <Text style={[styles.todayPnlText, { color: profitColor }]}>
                     {hasBotStats
-                      ? `${netProfit >= 0 ? '+' : '-'}$${Math.abs(netProfit).toLocaleString('en-US', {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}`
+                      ? `${netProfit >= 0 ? '+' : '-'}${formatAmount(Math.abs(netProfit))}`
                       : '—'}
                   </Text>
                 </View>
@@ -658,7 +670,11 @@ export const HomeScreen = ({ navigation }) => {
           <View style={styles.sectionHeaderTitleRow}>
             <View style={styles.sectionTitleBlock}>
               <Text style={styles.sectionMainTitle}>Markets Explorer</Text>
-              <Text style={styles.sectionSubTitle}>Live public market quotes</Text>
+              <Text style={styles.sectionSubTitle}>
+                {lastMarketUpdate
+                  ? `Live public quotes · Updated ${lastMarketUpdate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                  : 'Live public market quotes'}
+              </Text>
             </View>
             <View
               style={[
@@ -739,7 +755,9 @@ export const HomeScreen = ({ navigation }) => {
               </View>
             )}
             {filteredAssets.map((asset, idx) => {
-              const isUp = Number(asset.change) >= 0;
+              const changeValue = Number(asset.change);
+              const movement = changeValue > 0 ? 'up' : changeValue < 0 ? 'down' : 'flat';
+              const movementColor = movement === 'up' ? '#00E676' : movement === 'down' ? '#FF3B30' : '#94A3B8';
               const flash = tickFlashes[asset.id];
               const formattedPrice =
                 asset.price < 10
@@ -756,7 +774,9 @@ export const HomeScreen = ({ navigation }) => {
                       pair: asset.symbol,
                       price: asset.price,
                       change: asset.change,
-                      isUp: isUp,
+                      bid: asset.bid,
+                      ask: asset.ask,
+                      updatedAt: asset.closeTime,
                     })
                   }
                   activeOpacity={0.7}
@@ -781,7 +801,7 @@ export const HomeScreen = ({ navigation }) => {
                           styles.sparklineBar,
                           {
                             height: Math.max(6, (h / 100) * 22),
-                            backgroundColor: isUp ? '#00E676' : '#FF3B30',
+                            backgroundColor: movementColor,
                             opacity: 0.35 + (i / asset.sparkline.length) * 0.65,
                           },
                         ]}
@@ -811,17 +831,17 @@ export const HomeScreen = ({ navigation }) => {
                     <View
                       style={[
                         styles.changePercentPill,
-                        { backgroundColor: isUp ? '#00E67618' : '#FF3B3018' },
+                        { backgroundColor: `${movementColor}18` },
                       ]}
                     >
                       <Text
                         style={[
                           styles.changePercentText,
-                          { color: isUp ? '#00E676' : '#FF3B30' },
+                          { color: movementColor },
                         ]}
                       >
-                        {isUp ? '+' : ''}
-                        {Number(asset.change).toFixed(2)}%
+                        {movement === 'up' ? '+' : ''}
+                        {changeValue.toFixed(2)}%
                       </Text>
                     </View>
                   </View>
@@ -839,26 +859,26 @@ export const HomeScreen = ({ navigation }) => {
             <View style={styles.sentimentHeader}>
               <View style={styles.sentimentTitleRow}>
                 <Icon name="scale-balance" size={18} color="#FFD700" style={{ marginRight: 6 }} />
-                <Text style={styles.sentimentTitle}>Technical Market Sentiment</Text>
+                <Text style={styles.sentimentTitle}>Live Market Breadth</Text>
               </View>
               <View style={styles.sentimentIndexPill}>
-                <Text style={styles.sentimentIndexText}>68% Bullish Flow</Text>
+                <Text style={styles.sentimentIndexText}>{marketBreadth}% Positive</Text>
               </View>
             </View>
 
             {/* Bull vs Bear Visual Proportion Bar */}
             <View style={styles.sentimentRatioBar}>
-              <View style={[styles.sentimentFillBulls, { width: '68%' }]} />
-              <View style={[styles.sentimentFillBears, { width: '32%' }]} />
+              <View style={[styles.sentimentFillBulls, { width: `${marketBreadth}%` }]} />
+              <View style={[styles.sentimentFillBears, { width: `${bearishBreadth}%` }]} />
             </View>
 
             <View style={styles.sentimentLabelsRow}>
               <View style={styles.sentimentLabelSide}>
                 <View style={[styles.sentimentDot, { backgroundColor: '#00E676' }]} />
-                <Text style={styles.bullsText}>68% Buyers (Bulls)</Text>
+                <Text style={styles.bullsText}>{marketBreadth}% Non-negative</Text>
               </View>
               <View style={styles.sentimentLabelSide}>
-                <Text style={styles.bearsText}>32% Sellers (Bears)</Text>
+                <Text style={styles.bearsText}>{bearishBreadth}% Negative</Text>
                 <View style={[styles.sentimentDot, { backgroundColor: '#FF3B30' }]} />
               </View>
             </View>
@@ -866,7 +886,7 @@ export const HomeScreen = ({ navigation }) => {
             <View style={styles.sentimentFootnoteBox}>
               <Icon name="information-outline" size={14} color="#94A3B8" />
               <Text style={styles.sentimentFootnoteText}>
-                Consolidated volume weight across XAU/USD & G10 Forex pairs.
+                Derived from the 24-hour change of currently available live pairs; this is not order-book sentiment.
               </Text>
             </View>
           </View>
@@ -878,8 +898,8 @@ export const HomeScreen = ({ navigation }) => {
         <View style={styles.signalsSectionContainer}>
           <View style={styles.sectionHeaderTitleRow}>
             <View style={styles.sectionTitleBlock}>
-              <Text style={styles.sectionMainTitle}>Verified Live Signals</Text>
-              <Text style={styles.sectionSubTitle}>1:3 Risk-to-Reward Ratio Setups</Text>
+              <Text style={styles.sectionMainTitle}>Latest Trading Signals</Text>
+              <Text style={styles.sectionSubTitle}>Server-published setups and risk levels</Text>
             </View>
             <TouchableOpacity
               onPress={() => navigation.navigate('Markets')}

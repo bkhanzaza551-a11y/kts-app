@@ -6,10 +6,25 @@ import { SPACING, RADIUS, SHADOW } from '../../theme/spacing';
 import { useCurrency } from '../../context/CurrencyContext';
 
 export const CurrencySwitcher = ({ compact = false }) => {
-  const { currency, switchCurrency, getCurrencies, getCurrentCurrency, getCurrentCurrencyCode } = useCurrency();
+  const {
+    switchCurrency,
+    getCurrencies,
+    getCurrentCurrency,
+    getCurrentCurrencyCode,
+    rateStatus,
+    ratesUpdatedAt,
+    refreshRates,
+  } = useCurrency();
   const [visible, setVisible] = useState(false);
   const currencies = getCurrencies();
   const current = getCurrentCurrency();
+  const rateStatusText = rateStatus === 'live'
+    ? `Live FX · ${ratesUpdatedAt ? new Date(ratesUpdatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'updated'}`
+    : rateStatus === 'cached'
+      ? 'Cached FX rate · tap to refresh'
+      : rateStatus === 'fallback'
+        ? 'Offline fallback rate · tap to retry'
+        : 'Loading FX rates…';
 
   const handleSelect = (code) => {
     switchCurrency(code);
@@ -31,6 +46,9 @@ export const CurrencySwitcher = ({ compact = false }) => {
               <View style={styles.handle} />
               <Text style={styles.sheetTitle}>Display Currency</Text>
               <Text style={styles.sheetSubtitle}>Choose your preferred currency for prices & plans</Text>
+              <TouchableOpacity onPress={refreshRates} disabled={rateStatus === 'loading'}>
+                <Text style={[styles.rateStatus, rateStatus !== 'live' && styles.rateStatusWarning]}>{rateStatusText}</Text>
+              </TouchableOpacity>
 
               {Object.values(currencies).map((c) => (
                 <TouchableOpacity
@@ -84,6 +102,9 @@ export const CurrencySwitcher = ({ compact = false }) => {
             <View style={styles.handle} />
             <Text style={styles.sheetTitle}>Display Currency</Text>
             <Text style={styles.sheetSubtitle}>Choose your preferred currency for prices & plans</Text>
+            <TouchableOpacity onPress={refreshRates} disabled={rateStatus === 'loading'}>
+              <Text style={[styles.rateStatus, rateStatus !== 'live' && styles.rateStatusWarning]}>{rateStatusText}</Text>
+            </TouchableOpacity>
 
             {Object.values(currencies).map((c) => (
               <TouchableOpacity
@@ -181,7 +202,9 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
   },
   sheetTitle: { ...TYPOGRAPHY.h3, color: COLORS.white, textAlign: 'center' },
-  sheetSubtitle: { ...TYPOGRAPHY.body3, color: COLORS.grey, textAlign: 'center', marginTop: 4, marginBottom: SPACING.xl },
+  sheetSubtitle: { ...TYPOGRAPHY.body3, color: COLORS.grey, textAlign: 'center', marginTop: 4, marginBottom: SPACING.sm },
+  rateStatus: { ...TYPOGRAPHY.caption, color: COLORS.green, textAlign: 'center', marginBottom: SPACING.xl },
+  rateStatusWarning: { color: '#FFA726' },
 
   option: {
     flexDirection: 'row',

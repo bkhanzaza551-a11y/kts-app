@@ -6,6 +6,7 @@ const KEYS = {
   ONBOARDED: '@kts_onboarded',
   THEME: '@kts_theme',
   CURRENCY: '@kts_currency',
+  FX_RATES: '@kts_fx_rates',
   TOUR_COMPLETED: '@kts_tour_completed',
 };
 
@@ -39,10 +40,15 @@ export const storage = {
     return val || 'USD';
   },
   setCurrency: (currency) => AsyncStorage.setItem(KEYS.CURRENCY, currency),
+  getFxRates: async () => {
+    const json = await AsyncStorage.getItem(KEYS.FX_RATES);
+    return json ? JSON.parse(json) : null;
+  },
+  setFxRates: (payload) => AsyncStorage.setItem(KEYS.FX_RATES, JSON.stringify(payload)),
 
   clearAuth: () => AsyncStorage.multiRemove([KEYS.TOKEN, KEYS.USER]),
 
-  clearAll: () => AsyncStorage.multiRemove([KEYS.TOKEN, KEYS.USER, KEYS.ONBOARDED, KEYS.CURRENCY, KEYS.THEME, KEYS.TOUR_COMPLETED]),
+  clearAll: () => AsyncStorage.multiRemove([KEYS.TOKEN, KEYS.USER, KEYS.ONBOARDED, KEYS.CURRENCY, KEYS.FX_RATES, KEYS.THEME, KEYS.TOUR_COMPLETED]),
 };
 
 export default storage;

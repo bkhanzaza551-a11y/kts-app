@@ -1,23 +1,66 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ActivityIndicator, Alert } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Share } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
 export const MarketDetailScreen = ({ route, navigation }) => {
   const insets = useSafeAreaInsets();
-  const { symbol, pair, price, change, isUp } = route.params || {};
+  const { symbol, pair, price, change, bid, ask, updatedAt } = route.params || {};
   
-  const [marketData, setMarketData] = useState(null);
+  const [marketData, setMarketData] = useState(
+    Number.isFinite(Number(price))
+      ? {
+          lastPrice: Number(price),
+          priceChangePercent: Number(change || 0),
+          bidPrice: Number(bid || 0),
+          askPrice: Number(ask || 0),
+          closeTime: Number(updatedAt || 0),
+        }
+      : null
+  );
   const [tf, setTf] = useState('15'); 
-  const [isLoading, setIsLoading] = useState(true);
+  const [isChartLoading, setIsChartLoading] = useState(true);
+  const [tickerLoading, setTickerLoading] = useState(true);
+  const [tickerError, setTickerError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
-    fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${symbol || 'BTCUSDT'}`)
-      .then(res => res.json())
-      .then(data => setMarketData(data))
-      .catch(e => console.log(e));
-  }, [symbol]);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    setTickerLoading(true);
+    setTickerError('');
+
+    fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${symbol || 'BTCUSDT'}`, {
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error(`Market provider returned ${res.status}`);
+        return res.json();
+      })
+      .then((data) => {
+        const requiredNumbers = [data.lastPrice, data.priceChangePercent, data.bidPrice, data.askPrice, data.closeTime]
+          .map(Number);
+        if (!requiredNumbers.every(Number.isFinite) || requiredNumbers[0] <= 0) {
+          throw new Error('Market provider returned incomplete data');
+        }
+        setMarketData(data);
+      })
+      .catch((error) => {
+        if (error.name !== 'AbortError') {
+          setTickerError('Live quote unavailable. Showing the last received value.');
+        }
+      })
+      .finally(() => {
+        clearTimeout(timeout);
+        setTickerLoading(false);
+      });
+
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [retryKey, symbol]);
 
   const timeframes = [
     { label: '15m', value: '15' },
@@ -27,11 +70,33 @@ export const MarketDetailScreen = ({ route, navigation }) => {
     { label: '1W', value: 'W' },
   ];
 
-  const currentPrice = marketData ? Number(marketData.lastPrice) : Number(price);
-  const formattedPrice = currentPrice < 1 ? currentPrice.toFixed(4) : currentPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const currentChange = marketData ? Number(marketData.priceChangePercent).toFixed(2) : Number(change || 0).toFixed(2);
-  const isPositive = Number(currentChange) >= 0;
-  const color = isPositive ? '#00C853' : '#FF4444';
+  const currentPrice = Number(marketData?.lastPrice);
+  const formattedPrice = Number.isFinite(currentPrice)
+    ? currentPrice < 10
+      ? currentPrice.toFixed(4)
+      : currentPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : '—';
+  const changeNumber = Number(marketData?.priceChangePercent);
+  const currentChange = Number.isFinite(changeNumber) ? changeNumber.toFixed(2) : '—';
+  const movement = changeNumber > 0 ? 'up' : changeNumber < 0 ? 'down' : 'flat';
+  const color = movement === 'up' ? '#00C853' : movement === 'down' ? '#FF4444' : '#94A3B8';
+  const closeTime = Number(marketData?.closeTime);
+  const isStale = !Number.isFinite(closeTime) || Math.abs(Date.now() - closeTime) > 5 * 60 * 1000 || Boolean(tickerError);
+
+  const formatQuote = useCallback((value, decimals = 2) => {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0
+      ? number.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: 4 })
+      : '—';
+  }, []);
+
+  const handleShare = async () => {
+    await Share.share({
+      message: `${pair || 'BTC/USDT'}: ${formattedPrice} (${currentChange === '—' ? 'change unavailable' : `${movement === 'up' ? '+' : ''}${currentChange}% / 24h`}) — KTS Markets`,
+    });
+  };
+
+  const openMainTab = (tabName) => navigation.getParent()?.navigate(tabName);
 
   const tradingViewHtml = `
     <!DOCTYPE html>
@@ -81,12 +146,29 @@ export const MarketDetailScreen = ({ route, navigation }) => {
           </TouchableOpacity>
           <Icon name="menu-swap" size={22} color="#FFF" style={{ marginLeft: 15 }} />
           <Text style={styles.headerTitle}>{pair || 'BTC/USDT'}</Text>
-          <View style={styles.tagBadge}><Text style={styles.tagText}>Perp</Text></View>
+          <View style={styles.tagBadge}><Text style={styles.tagText}>SPOT</Text></View>
         </View>
         <View style={styles.headerRight}>
-          <TouchableOpacity style={styles.iconBtn}><Icon name="star-outline" size={22} color="#888" /></TouchableOpacity>
-          <TouchableOpacity style={styles.iconBtn}><Icon name="share-variant-outline" size={20} color="#888" /></TouchableOpacity>
+          <TouchableOpacity style={styles.iconBtn} onPress={handleShare} accessibilityLabel="Share market quote">
+            <Icon name="share-variant-outline" size={20} color="#FFF" />
+          </TouchableOpacity>
         </View>
+      </View>
+
+      <View style={[styles.feedStatus, isStale && styles.feedStatusStale]}>
+        <View style={[styles.feedDot, isStale && styles.feedDotStale]} />
+        <Text style={[styles.feedStatusText, isStale && styles.feedStatusTextStale]}>
+          {tickerLoading
+            ? 'Refreshing live quote…'
+            : isStale
+              ? tickerError || 'Quote may be stale'
+              : `Live · updated ${new Date(closeTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
+        </Text>
+        {!tickerLoading && tickerError ? (
+          <TouchableOpacity onPress={() => setRetryKey((value) => value + 1)}>
+            <Text style={styles.retryText}>Retry</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* Ticker Stats Section */}
@@ -94,23 +176,25 @@ export const MarketDetailScreen = ({ route, navigation }) => {
         <View style={styles.priceLeft}>
           <Text style={[styles.mainPrice, { color }]}>{formattedPrice}</Text>
           <View style={styles.fiatRow}>
-            <Text style={styles.fiatPrice}>≈ ${formattedPrice}</Text>
-            <Text style={[styles.changePercent, { color }]}>{isPositive ? '+' : ''}{currentChange}%</Text>
+            <Text style={styles.fiatPrice}>USDT {formattedPrice}</Text>
+            <Text style={[styles.changePercent, { color }]}>
+              {currentChange === '—' ? '—' : `${movement === 'up' ? '+' : ''}${currentChange}%`}
+            </Text>
           </View>
         </View>
         
         <View style={styles.statsRight}>
           <View style={styles.statRow}>
-            <Text style={styles.statLabel}>24h High</Text>
-            <Text style={styles.statValue}>{marketData ? Number(marketData.highPrice).toLocaleString(undefined, {minimumFractionDigits:2}) : '--'}</Text>
+            <Text style={styles.statLabel}>Best Bid</Text>
+            <Text style={styles.statValue}>{formatQuote(marketData?.bidPrice, currentPrice < 10 ? 4 : 2)}</Text>
           </View>
           <View style={styles.statRow}>
-            <Text style={styles.statLabel}>24h Low</Text>
-            <Text style={styles.statValue}>{marketData ? Number(marketData.lowPrice).toLocaleString(undefined, {minimumFractionDigits:2}) : '--'}</Text>
+            <Text style={styles.statLabel}>Best Ask</Text>
+            <Text style={styles.statValue}>{formatQuote(marketData?.askPrice, currentPrice < 10 ? 4 : 2)}</Text>
           </View>
           <View style={styles.statRow}>
-            <Text style={styles.statLabel}>24h Vol</Text>
-            <Text style={styles.statValue}>{marketData ? (Number(marketData.volume) / 1000).toFixed(2) + 'K' : '--'}</Text>
+            <Text style={styles.statLabel}>24h High / Low</Text>
+            <Text style={styles.statValue}>{formatQuote(marketData?.highPrice)} / {formatQuote(marketData?.lowPrice)}</Text>
           </View>
         </View>
       </View>
@@ -121,23 +205,17 @@ export const MarketDetailScreen = ({ route, navigation }) => {
           <TouchableOpacity 
             key={t.value} 
             style={[styles.tfBtn, tf === t.value && styles.tfBtnActive]} 
-            onPress={() => { setIsLoading(true); setTf(t.value); }}
+            onPress={() => { setIsChartLoading(true); setTf(t.value); }}
           >
             <Text style={[styles.tfText, tf === t.value && styles.tfTextActive]}>{t.label}</Text>
           </TouchableOpacity>
         ))}
-        <TouchableOpacity style={styles.tfBtn}>
-          <Text style={styles.tfText}>Depth</Text>
-        </TouchableOpacity>
         <View style={{ flex: 1 }} />
-        <TouchableOpacity style={styles.tfBtnIcon}>
-          <Icon name="tune" size={18} color="#888" />
-        </TouchableOpacity>
       </View>
 
       {/* Chart Section */}
       <View style={styles.chartWrapper}>
-        {isLoading && (
+        {isChartLoading && (
           <View style={styles.loader}>
             <ActivityIndicator size="large" color="#FFD700" />
           </View>
@@ -148,21 +226,22 @@ export const MarketDetailScreen = ({ route, navigation }) => {
           style={styles.webView}
           scrollEnabled={false}
           bounces={false}
-          onLoadEnd={() => setIsLoading(false)}
+          onLoadEnd={() => setIsChartLoading(false)}
+          onError={() => setIsChartLoading(false)}
         />
       </View>
 
       {/* Bottom Features (Optional for Signals App) */}
       <View style={[styles.footer, { paddingBottom: insets.bottom > 0 ? insets.bottom : 20 }]}>
-        <TouchableOpacity style={styles.actionBtn}>
-           <Icon name="bell-ring-outline" size={20} color="#FFD700" />
-           <Text style={styles.actionText}>Set Alert</Text>
+        <TouchableOpacity style={styles.actionBtn} onPress={handleShare}>
+           <Icon name="share-variant-outline" size={20} color="#FFD700" />
+           <Text style={styles.actionText}>Share Quote</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.actionBtn}>
+        <TouchableOpacity style={styles.actionBtn} onPress={() => openMainTab('Bots')}>
            <Icon name="robot-outline" size={20} color="#00C853" />
-           <Text style={styles.actionText}>Auto Bot</Text>
+           <Text style={styles.actionText}>Bot</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.actionBtn}>
+        <TouchableOpacity style={styles.actionBtn} onPress={() => openMainTab('Markets')}>
            <Icon name="chart-line" size={20} color="#FFF" />
            <Text style={styles.actionText}>Signals</Text>
         </TouchableOpacity>
@@ -183,6 +262,13 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 18, color: '#FFF', fontWeight: 'bold', marginLeft: 10 },
   tagBadge: { backgroundColor: '#1E2329', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, marginLeft: 8 },
   tagText: { color: '#A0A0A0', fontSize: 10, fontWeight: '600' },
+  feedStatus: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginBottom: 4, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: 'rgba(0,200,83,0.1)', gap: 7 },
+  feedStatusStale: { backgroundColor: 'rgba(255,167,38,0.12)' },
+  feedDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#00C853' },
+  feedDotStale: { backgroundColor: '#FFA726' },
+  feedStatusText: { color: '#69F0AE', fontSize: 11, flex: 1 },
+  feedStatusTextStale: { color: '#FFCC80' },
+  retryText: { color: '#FFD700', fontSize: 11, fontWeight: '800' },
   
   // Ticker Stats
   statsContainer: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12 },
