@@ -23,16 +23,26 @@ export const updateBot = createAsyncThunk('bots/update', async (data, { rejectWi
 
 const botSlice = createSlice({
   name: 'bots',
-  initialState: { bot: null, trades: [], isLoading: false, error: null },
+  initialState: { bot: null, trades: [], tradesPage: 0, tradesLastPage: 1, tradesLoading: false, tradesError: null, isLoading: false, error: null },
   reducers: {
-    clearBot: (s) => { s.bot = null; s.trades = []; },
+    clearBot: (s) => { s.bot = null; s.trades = []; s.tradesPage = 0; s.tradesLastPage = 1; s.tradesError = null; },
   },
   extraReducers: (builder) => {
     builder
       .addCase(fetchBot.pending, (s) => { s.isLoading = true; s.error = null; })
       .addCase(fetchBot.fulfilled, (s, a) => { s.isLoading = false; s.bot = a.payload.data; })
       .addCase(fetchBot.rejected, (s, a) => { s.isLoading = false; s.error = a.payload; })
-      .addCase(fetchBotTrades.fulfilled, (s, a) => { s.trades = a.payload.data?.data || a.payload.data || []; })
+      .addCase(fetchBotTrades.pending, (s) => { s.tradesLoading = true; s.tradesError = null; })
+      .addCase(fetchBotTrades.fulfilled, (s, a) => {
+        s.tradesLoading = false;
+        const page = a.meta.arg?.page || 1;
+        const payload = a.payload.data;
+        const rows = Array.isArray(payload) ? payload : (payload?.data || []);
+        s.trades = page === 1 ? rows : [...s.trades, ...rows.filter(row => !s.trades.some(existing => existing.id === row.id))];
+        s.tradesPage = page;
+        s.tradesLastPage = payload?.last_page || 1;
+      })
+      .addCase(fetchBotTrades.rejected, (s, a) => { s.tradesLoading = false; s.tradesError = a.payload || 'Trade history could not be loaded.'; })
       .addCase(toggleAutoTrade.fulfilled, (s, a) => {
         if (s.bot) {
           s.bot.auto_trade = a.payload.data.auto_trade;
@@ -44,7 +54,9 @@ const botSlice = createSlice({
         s.error = a.payload;
       })
       .addCase(updateBot.fulfilled, (s, a) => {
-        if (a.payload.data) s.bot = a.payload.data;
+        if (a.payload.data) {
+          s.bot = a.payload.data;
+        }
       });
   },
 });

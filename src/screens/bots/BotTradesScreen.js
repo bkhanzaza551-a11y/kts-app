@@ -1,28 +1,37 @@
-import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { COLORS } from '../../theme/colors';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { SPACING, RADIUS } from '../../theme/spacing';
 import { Badge } from '../../components/common/Badge';
 import { EmptyState } from '../../components/common/EmptyState';
-import { formatPrice, formatDate } from '../../utils/formatters';
+import { formatDate } from '../../utils/formatters';
 import { fetchBotTrades } from '../../store/botSlice';
 import { useCurrency } from '../../context/CurrencyContext';
 
 export const BotTradesScreen = () => {
   const dispatch = useDispatch();
-  const { trades, isLoading } = useSelector(s => s.bots);
+  const { trades, tradesLoading, tradesError, tradesPage, tradesLastPage } = useSelector(s => s.bots);
   const { formatAmount } = useCurrency();
+  const requestedPage = useRef(1);
 
   useEffect(() => {
-    dispatch(fetchBotTrades());
+    dispatch(fetchBotTrades({ page: 1 }));
   }, [dispatch]);
+
+  const loadNextPage = () => {
+    const nextPage = tradesPage + 1;
+    if (!tradesLoading && tradesPage > 0 && tradesPage < tradesLastPage && nextPage > requestedPage.current) {
+      requestedPage.current = nextPage;
+      dispatch(fetchBotTrades({ page: nextPage }));
+    }
+  };
 
   const renderTrade = ({ item }) => (
     <View style={styles.tradeCard}>
       <View style={styles.tradeRow}>
-        <View style={{ flex: 1 }}>
+        <View style={styles.symbolCol}>
           <Text style={styles.symbol}>{item.symbol || item.pair}</Text>
           <Text style={styles.type}>{item.type || item.direction}</Text>
         </View>
@@ -33,7 +42,7 @@ export const BotTradesScreen = () => {
         <View style={styles.priceCol}><Text style={styles.priceLabel}>Close</Text><Text style={styles.priceVal}>{formatAmount(item.close_price)}</Text></View>
         <View style={styles.priceCol}><Text style={styles.priceLabel}>P/L</Text><Text style={[styles.priceVal, { color: (item.profit || 0) >= 0 ? COLORS.green : COLORS.red }]}>{item.profit != null ? `${item.profit >= 0 ? '+' : ''}${formatAmount(item.profit)}` : '--'}</Text></View>
       </View>
-      <Text style={styles.time}>{formatDate(item.created_at, 'datetime')}</Text>
+      <Text style={styles.time}>{formatDate(item.opened_at || item.created_at, 'datetime')}</Text>
     </View>
   );
 
@@ -43,7 +52,15 @@ export const BotTradesScreen = () => {
         data={trades}
         keyExtractor={(item, i) => String(item.id || i)}
         renderItem={renderTrade}
-        ListEmptyComponent={!isLoading ? <EmptyState icon="📈" title="No Trades" message="No trade history yet" /> : null}
+        ListHeaderComponent={<Text style={styles.context}>Bot-wide trade history. These trades may not be from your account.</Text>}
+        ListEmptyComponent={!tradesLoading && !tradesError ? <EmptyState icon="📈" title="No Trades" message="No trade history yet" /> : null}
+        ListFooterComponent={tradesLoading ? <ActivityIndicator color={COLORS.gold} /> : tradesError ? (
+          <TouchableOpacity onPress={() => dispatch(fetchBotTrades({ page: tradesPage ? tradesPage + 1 : 1 }))}>
+            <Text style={styles.retry}>{tradesError} Tap to retry.</Text>
+          </TouchableOpacity>
+        ) : null}
+        onEndReached={loadNextPage}
+        onEndReachedThreshold={0.4}
         contentContainerStyle={styles.list}
       />
     </View>
@@ -53,6 +70,9 @@ export const BotTradesScreen = () => {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.black },
   list: { padding: SPACING.screen, paddingBottom: 40 },
+  context: { ...TYPOGRAPHY.caption, color: COLORS.silver, marginBottom: SPACING.md },
+  retry: { ...TYPOGRAPHY.body3, color: COLORS.gold, textAlign: 'center', padding: SPACING.md },
+  symbolCol: { flex: 1 },
   tradeCard: { backgroundColor: COLORS.darkCard, borderRadius: RADIUS.lg, padding: SPACING.lg, marginBottom: SPACING.md, borderWidth: 1, borderColor: COLORS.darkBorder },
   tradeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   symbol: { ...TYPOGRAPHY.h4, color: COLORS.white },
