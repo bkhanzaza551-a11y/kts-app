@@ -7,7 +7,7 @@ import { Skeleton } from '../../components/common/Skeleton';
 import { AnimatedScreen } from '../../components/common/AnimatedScreen';
 import { RiskDisclaimer } from '../../components/common/RiskDisclaimer';
 import { fetchSignals, fetchCategories, clearSignals } from '../../store/signalSlice';
-import { useCurrency } from '../../context/CurrencyContext';
+import { formatSignalPrice } from '../../utils/signalPrice';
 
 const COLORS = {
   bg: '#0B0E11',
@@ -28,7 +28,6 @@ export const SignalListScreen = ({ navigation }) => {
   const { items, categories, isLoading, page, lastPage, error } = useSelector(s => s.signals);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
-  const { formatAmount } = useCurrency();
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -118,17 +117,17 @@ export const SignalListScreen = ({ navigation }) => {
         <View style={styles.priceRow}>
           <View style={styles.priceCol}>
             <Text style={styles.priceLabel}>ENTRY</Text>
-            <Text style={styles.priceValue}>{formatAmount(item.entry_price)}</Text>
+            <Text style={styles.priceValue}>{formatSignalPrice(item.entry_price, item.symbol)}</Text>
           </View>
           <View style={styles.priceDivider} />
           <View style={styles.priceCol}>
             <Text style={styles.priceLabel}>TAKE PROFIT</Text>
-            <Text style={[styles.priceValue, { color: COLORS.green }]}>{formatAmount(item.take_profit)}</Text>
+            <Text style={[styles.priceValue, { color: COLORS.green }]}>{formatSignalPrice(item.take_profit, item.symbol)}</Text>
           </View>
           <View style={styles.priceDivider} />
           <View style={styles.priceCol}>
             <Text style={styles.priceLabel}>STOP LOSS</Text>
-            <Text style={[styles.priceValue, { color: COLORS.red }]}>{formatAmount(item.stop_loss)}</Text>
+            <Text style={[styles.priceValue, { color: COLORS.red }]}>{formatSignalPrice(item.stop_loss, item.symbol)}</Text>
           </View>
         </View>
 

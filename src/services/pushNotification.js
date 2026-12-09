@@ -1,4 +1,5 @@
 import { Platform, Alert, PermissionsAndroid } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { store } from '../store';
 import { fetchNotifications, fetchUnreadCount } from '../store/notificationSlice';
 import { fetchSignals } from '../store/signalSlice';
@@ -17,18 +18,24 @@ export async function requestNotificationPermission() {
   // Android 13+ needs runtime permission first
   if (Platform.OS === 'android' && Platform.Version >= 33) {
     try {
-      const granted = await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
-        {
+      const permission = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
+      const alreadyGranted = await PermissionsAndroid.check(permission);
+      if (!alreadyGranted) {
+        // Respect a previous denial. A later grant in system settings is
+        // detected by check() above on the next launch.
+        const askedBefore = await AsyncStorage.getItem('kts_notifications_permission_asked');
+        if (askedBefore === 'true') return false;
+        await AsyncStorage.setItem('kts_notifications_permission_asked', 'true');
+        const granted = await PermissionsAndroid.request(permission, {
           title: 'KTS Markets Notifications',
           message: 'KTS Markets needs notification permission to send you trading signals, alerts, and updates.',
           buttonPositive: 'Allow',
           buttonNegative: 'Deny',
+        });
+        if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+          console.log('[Push] Android POST_NOTIFICATIONS denied');
+          return false;
         }
-      );
-      if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-        console.log('[Push] Android POST_NOTIFICATIONS denied');
-        return false;
       }
     } catch (e) {
       console.log('[Push] Android permission error:', e);

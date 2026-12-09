@@ -5,7 +5,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { WebView } from 'react-native-webview';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { COLORS } from '../../theme/colors';
-import { useCurrency } from '../../context/CurrencyContext';
+import { formatSignalPrice } from '../../utils/signalPrice';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from '../../components/common/Skeleton';
 import { RiskDisclaimer } from '../../components/common/RiskDisclaimer';
@@ -20,7 +20,6 @@ export const SignalDetailScreen = ({ route, navigation }) => {
   const [chartLoading, setChartLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [retryCount, setRetryCount] = useState(0);
-  const { formatAmount } = useCurrency();
   const insets = useSafeAreaInsets();
 
   useLayoutEffect(() => {
@@ -142,9 +141,7 @@ export const SignalDetailScreen = ({ route, navigation }) => {
           <Icon name="arrow-left" size={26} color={COLORS.white} />
         </TouchableOpacity>
         <Text style={styles.navTitle}>{signal.symbol}</Text>
-        <TouchableOpacity style={styles.backBtn}>
-          <Icon name="bookmark-outline" size={24} color={COLORS.white} />
-        </TouchableOpacity>
+        <View style={styles.backBtn} />
       </View>
 
       <ScrollView 
@@ -244,7 +241,7 @@ export const SignalDetailScreen = ({ route, navigation }) => {
             </View>
             <View style={styles.levelInfo}>
               <Text style={styles.levelLabel}>Entry Price</Text>
-              <Text style={[styles.levelValue, { color: COLORS.white }]}>{formatAmount(signal.entry_price)}</Text>
+              <Text style={[styles.levelValue, { color: COLORS.white }]}>{formatSignalPrice(signal.entry_price, signal.symbol)}</Text>
             </View>
           </View>
 
@@ -256,7 +253,7 @@ export const SignalDetailScreen = ({ route, navigation }) => {
             </View>
             <View style={styles.levelInfo}>
               <Text style={styles.levelLabel}>Take Profit</Text>
-              <Text style={[styles.levelValue, { color: COLORS.green }]}>{formatAmount(signal.take_profit)}</Text>
+              <Text style={[styles.levelValue, { color: COLORS.green }]}>{formatSignalPrice(signal.take_profit, signal.symbol)}</Text>
             </View>
           </View>
 
@@ -268,7 +265,7 @@ export const SignalDetailScreen = ({ route, navigation }) => {
             </View>
             <View style={styles.levelInfo}>
               <Text style={styles.levelLabel}>Stop Loss</Text>
-              <Text style={[styles.levelValue, { color: COLORS.red }]}>{formatAmount(signal.stop_loss)}</Text>
+              <Text style={[styles.levelValue, { color: COLORS.red }]}>{formatSignalPrice(signal.stop_loss, signal.symbol)}</Text>
             </View>
           </View>
 
@@ -282,7 +279,7 @@ export const SignalDetailScreen = ({ route, navigation }) => {
                 </View>
                 <View style={styles.levelInfo}>
                   <Text style={styles.levelLabel}>Close Price</Text>
-                  <Text style={[styles.levelValue, { color: '#2196F3' }]}>{formatAmount(signal.close_price)}</Text>
+                  <Text style={[styles.levelValue, { color: '#2196F3' }]}>{formatSignalPrice(signal.close_price, signal.symbol)}</Text>
                 </View>
               </View>
             </>
