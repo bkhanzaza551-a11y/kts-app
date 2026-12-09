@@ -201,7 +201,7 @@ export const SideMenu = ({ isVisible, onClose, onStartTour }) => {
               <Text style={styles.logoutText}>Log Out</Text>
             </TouchableOpacity>
 
-            <Text style={[styles.appVersion, versionInsetStyle]}>KTS Markets v1.0.11</Text>
+            <Text style={[styles.appVersion, versionInsetStyle]}>KTS Markets v1.0.12</Text>
           </ScrollView>
         </View>
       </Animated.View>

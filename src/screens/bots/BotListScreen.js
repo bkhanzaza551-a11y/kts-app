@@ -143,6 +143,12 @@ export const BotListScreen = ({ navigation }) => {
             </View>
           </View>
 
+          <TouchableOpacity style={styles.tradeHistoryBtn} onPress={() => navigation.navigate('BotDetail')}>
+            <Icon name="file-download-outline" size={22} color={COLORS.gold} />
+            <Text style={styles.tradeHistoryText}>Bot details & file access</Text>
+            <Icon name="chevron-right" size={22} color={COLORS.grey} />
+          </TouchableOpacity>
+
           {/* Profit Estimation Card */}
           <View style={styles.estCard}>
             <Text style={styles.estTitle}>Profit Estimation</Text>

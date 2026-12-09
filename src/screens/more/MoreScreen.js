@@ -133,7 +133,7 @@ export const MoreScreen = ({ navigation }) => {
           </View>
         ))}
 
-        <Text style={styles.version}>KTS Markets v1.0.11</Text>
+        <Text style={styles.version}>KTS Markets v1.0.12</Text>
       </ScrollView>
 
       <InteractiveTourGuide
