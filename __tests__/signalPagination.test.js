@@ -1,6 +1,6 @@
 jest.mock('../src/api/signals', () => ({ signalApi: {} }));
 
-import signalReducer, { clearSignals, fetchSignals } from '../src/store/signalSlice';
+import signalReducer, { clearSignals, fetchSignals, fetchCategories, fetchLatest } from '../src/store/signalSlice';
 
 const page = (number, lastPage, ids) => ({
   data: {
@@ -33,5 +33,13 @@ describe('signal list pagination', () => {
     expect(state.items).toEqual([]);
     state = signalReducer(state, fetchSignals.fulfilled(page(1, 1, [4]), 'new', { page: 1, category_id: 4 }));
     expect(state.items.map(item => item.id)).toEqual([4]);
+  });
+
+  test('category and home requests do not clear a pending list spinner', () => {
+    let state = signalReducer(undefined, { type: '@@INIT' });
+    state = signalReducer(state, fetchSignals.pending('list', { page: 1 }));
+    state = signalReducer(state, fetchCategories.fulfilled({ data: [{ id: 1 }] }, 'categories'));
+    state = signalReducer(state, fetchLatest.fulfilled({ data: [] }, 'latest'));
+    expect(state.isLoading).toBe(true);
   });
 });
