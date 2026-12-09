@@ -227,7 +227,7 @@ export const SignalListScreen = ({ navigation }) => {
             <Icon name="bell-alert" size={20} color={COLORS.gold} />
           </View>
         </View>
-        <Text style={styles.emptyTitle}>No Active Signals</Text>
+        <Text style={styles.emptyTitle}>No Signals</Text>
         <Text style={styles.emptyDesc}>
           There are no trading signals matching your criteria right now. Check back later for new setups!
         </Text>
