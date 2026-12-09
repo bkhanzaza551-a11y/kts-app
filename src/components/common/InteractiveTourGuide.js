@@ -7,6 +7,7 @@ import {
   Modal,
   Animated,
   Dimensions,
+  ScrollView,
   Platform,
   Easing,
 } from 'react-native';
@@ -27,7 +28,7 @@ const TOUR_STEPS = [
     whatIsIt: 'KTS Markets ka automated technical engine jo Gold (XAUUSD) aur Forex pairs par real-time verified trading signals deta hai.',
     howToUse: 'Signals tab kholen, entry point, Stop Loss (SL) aur Target Take-Profit (TP1, TP2) check karke direct trade lagayein.',
     benefit: 'Bina ghanton chart dekhay accurate aur profitable market setups par trade karne ki sahoolat.',
-    highlightCoords: { top: 0.58, left: 0.12 }, // Proportional anchor
+    highlightCoords: { top: 0.58, left: 0.12 },
   },
   {
     id: 'bots',
@@ -88,7 +89,6 @@ export const InteractiveTourGuide = ({ visible, onClose, onNavigateFeature }) =>
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
-  const badgeScale = useRef(new Animated.Value(0.8)).current;
 
   const currentStep = TOUR_STEPS[currentStepIndex];
   const isLastStep = currentStepIndex === TOUR_STEPS.length - 1;
@@ -115,7 +115,7 @@ export const InteractiveTourGuide = ({ visible, onClose, onNavigateFeature }) =>
     Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
-          toValue: 1.15,
+          toValue: 1.18,
           duration: 900,
           easing: Easing.inOut(Easing.ease),
           useNativeDriver: true,
@@ -142,7 +142,6 @@ export const InteractiveTourGuide = ({ visible, onClose, onNavigateFeature }) =>
     // Re-animate card on step change
     fadeAnim.setValue(0);
     slideAnim.setValue(20);
-    badgeScale.setValue(0.8);
 
     Animated.parallel([
       Animated.timing(fadeAnim, {
@@ -156,13 +155,8 @@ export const InteractiveTourGuide = ({ visible, onClose, onNavigateFeature }) =>
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-      Animated.spring(badgeScale, {
-        toValue: 1,
-        friction: 5,
-        useNativeDriver: true,
-      }),
     ]).start();
-  }, [currentStepIndex, badgeScale, fadeAnim, slideAnim]);
+  }, [currentStepIndex, fadeAnim, slideAnim]);
 
   const handleNext = () => {
     if (isLastStep) {
@@ -207,133 +201,126 @@ export const InteractiveTourGuide = ({ visible, onClose, onNavigateFeature }) =>
       onRequestClose={handleComplete}
     >
       <View style={styles.overlay}>
-        {/* Top Header Controls */}
-        <View style={[styles.topControls, { paddingTop: insets.top + 10 }]}>
-          <View style={styles.stepBadge}>
-            <Icon name="compass" size={14} color="#FFD700" style={{ marginRight: 6 }} />
-            <Text style={styles.stepBadgeText}>
-              Step {currentStepIndex + 1} of {TOUR_STEPS.length}
-            </Text>
+        {/* Header: step badge, skip + progress bars */}
+        <View style={styles.headerPanel}>
+          <View style={[styles.topControls, { paddingTop: insets.top + 10 }]}>
+            <View style={styles.stepBadge}>
+              <Icon name="compass" size={14} color="#FFD700" style={{ marginRight: 6 }} />
+              <Text style={styles.stepBadgeText}>
+                Step {currentStepIndex + 1} of {TOUR_STEPS.length}
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              style={styles.skipButton}
+              onPress={handleComplete}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.skipText}>Skip Tour</Text>
+              <Icon name="close" size={16} color="#94A3B8" />
+            </TouchableOpacity>
           </View>
 
-          <TouchableOpacity
-            style={styles.skipButton}
-            onPress={handleComplete}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.skipText}>Skip Tour</Text>
-            <Icon name="close" size={16} color="#94A3B8" />
-          </TouchableOpacity>
+          {/* Progress Bar Indicators */}
+          <View style={styles.progressBarRow}>
+            {TOUR_STEPS.map((step, idx) => {
+              const isActive = idx === currentStepIndex;
+              const isCompleted = idx < currentStepIndex;
+              return (
+                <View
+                  key={step.id}
+                  style={[
+                    styles.progressSegment,
+                    isCompleted && styles.progressSegmentCompleted,
+                    isActive && styles.progressSegmentActive,
+                  ]}
+                />
+              );
+            })}
+          </View>
         </View>
 
-        {/* Progress Bar Indicators */}
-        <View style={styles.progressBarRow}>
-          {TOUR_STEPS.map((step, idx) => {
-            const isActive = idx === currentStepIndex;
-            const isCompleted = idx < currentStepIndex;
-            return (
-              <View
-                key={step.id}
-                style={[
-                  styles.progressSegment,
-                  isCompleted && styles.progressSegmentCompleted,
-                  isActive && styles.progressSegmentActive,
-                ]}
-              />
-            );
-          })}
-        </View>
-
-        {/* Visual Target Pointer / Halo Spotlight */}
+        {/* Spotlight circle — floats in the clear zone above the card */}
         <View
-          style={[
-            styles.spotlightContainer,
-            {
-              top: SCREEN_HEIGHT * currentStep.highlightCoords.top,
-              left: SCREEN_WIDTH * currentStep.highlightCoords.left - 35,
-            },
-          ]}
+          style={[styles.spotlightContainer, { top: SCREEN_HEIGHT * 0.24 }]}
           pointerEvents="none"
         >
           <Animated.View
             style={[
               styles.spotlightHalo,
-              {
-                transform: [{ scale: pulseAnim }],
-              },
+              { transform: [{ scale: pulseAnim }] },
             ]}
           />
           <View style={styles.spotlightCore}>
-            <Icon name={currentStep.icon} size={22} color="#0B0E11" />
-          </View>
-          <View style={styles.spotlightArrowDown}>
-            <Icon name="arrow-up-bold" size={20} color="#FFD700" />
+            <Icon name={currentStep.icon} size={24} color="#0B0E11" />
           </View>
         </View>
 
-        {/* Bottom Educational Card */}
+        {/* Bottom Educational Card — compact */}
         <Animated.View
           style={[
             styles.cardContainer,
             {
-              paddingBottom: insets.bottom + 20,
+              paddingBottom: insets.bottom + 16,
               opacity: fadeAnim,
               transform: [{ translateY: slideAnim }],
             },
           ]}
         >
           <View style={styles.guideCard}>
-            {/* Glow Header */}
+            {/* Header */}
             <View style={styles.cardHeader}>
               <View style={styles.iconCircle}>
-                <Icon name={currentStep.icon} size={26} color="#FFD700" />
+                <Icon name={currentStep.icon} size={22} color="#FFD700" />
               </View>
               <View style={styles.headerTitles}>
-                <Text style={styles.cardTitle}>{currentStep.title}</Text>
-                <Text style={styles.cardSubtitle}>{currentStep.subtitle}</Text>
-              </View>
-              <Animated.View
-                style={[
-                  styles.targetTag,
-                  { transform: [{ scale: badgeScale }] },
-                ]}
-              >
-                <Text style={styles.targetTagText}>{currentStep.targetLabel}</Text>
-              </Animated.View>
-            </View>
-
-            {/* Structured Explanation Blocks */}
-            <View style={styles.infoBlock}>
-              <View style={styles.infoRow}>
-                <View style={styles.infoBullet}>
-                  <Icon name="information-outline" size={15} color="#FFD700" />
-                </View>
-                <View style={styles.infoTextCol}>
-                  <Text style={styles.infoLabel}>Yeh Kya Hai?</Text>
-                  <Text style={styles.infoDesc}>{currentStep.whatIsIt}</Text>
-                </View>
-              </View>
-
-              <View style={styles.infoRow}>
-                <View style={styles.infoBullet}>
-                  <Icon name="gesture-tap" size={15} color="#38BDF8" />
-                </View>
-                <View style={styles.infoTextCol}>
-                  <Text style={styles.infoLabel}>Kaise Use Karein?</Text>
-                  <Text style={styles.infoDesc}>{currentStep.howToUse}</Text>
-                </View>
-              </View>
-
-              <View style={styles.infoRow}>
-                <View style={styles.infoBullet}>
-                  <Icon name="check-decagram" size={15} color="#10B981" />
-                </View>
-                <View style={styles.infoTextCol}>
-                  <Text style={styles.infoLabel}>Faida (Benefit):</Text>
-                  <Text style={styles.infoDesc}>{currentStep.benefit}</Text>
-                </View>
+                <Text style={styles.cardTitle} numberOfLines={1}>
+                  {currentStep.title}
+                </Text>
+                <Text style={styles.cardSubtitle} numberOfLines={1}>
+                  {currentStep.subtitle}
+                </Text>
               </View>
             </View>
+
+            {/* Structured Explanation Blocks — scrollable so card never fills the screen */}
+            <ScrollView
+              style={styles.infoScroll}
+              showsVerticalScrollIndicator={false}
+              nestedScrollEnabled
+            >
+              <View style={styles.infoBlock}>
+                <View style={styles.infoRow}>
+                  <View style={styles.infoBullet}>
+                    <Icon name="information-outline" size={14} color="#FFD700" />
+                  </View>
+                  <View style={styles.infoTextCol}>
+                    <Text style={styles.infoLabel}>Yeh Kya Hai?</Text>
+                    <Text style={styles.infoDesc}>{currentStep.whatIsIt}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.infoRow}>
+                  <View style={styles.infoBullet}>
+                    <Icon name="gesture-tap" size={14} color="#38BDF8" />
+                  </View>
+                  <View style={styles.infoTextCol}>
+                    <Text style={styles.infoLabel}>Kaise Use Karein?</Text>
+                    <Text style={styles.infoDesc}>{currentStep.howToUse}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.infoRow}>
+                  <View style={styles.infoBullet}>
+                    <Icon name="check-decagram" size={14} color="#10B981" />
+                  </View>
+                  <View style={styles.infoTextCol}>
+                    <Text style={styles.infoLabel}>Faida (Benefit):</Text>
+                    <Text style={styles.infoDesc}>{currentStep.benefit}</Text>
+                  </View>
+                </View>
+              </View>
+            </ScrollView>
 
             {/* Quick Explore Button */}
             <TouchableOpacity
@@ -341,8 +328,8 @@ export const InteractiveTourGuide = ({ visible, onClose, onNavigateFeature }) =>
               onPress={handleExploreNow}
               activeOpacity={0.8}
             >
-              <Icon name="arrow-right-circle" size={18} color="#FFD700" style={{ marginRight: 6 }} />
-              <Text style={styles.exploreActionText}>
+              <Icon name="arrow-right-circle" size={16} color="#FFD700" style={{ marginRight: 6 }} />
+              <Text style={styles.exploreActionText} numberOfLines={1}>
                 Open {currentStep.title.replace(/[^a-zA-Z ]/g, '').trim()} Screen
               </Text>
             </TouchableOpacity>
@@ -355,11 +342,11 @@ export const InteractiveTourGuide = ({ visible, onClose, onNavigateFeature }) =>
                   onPress={handleBack}
                   activeOpacity={0.7}
                 >
-                  <Icon name="arrow-left" size={18} color="#94A3B8" />
+                  <Icon name="arrow-left" size={17} color="#94A3B8" />
                   <Text style={styles.backButtonText}>Back</Text>
                 </TouchableOpacity>
               ) : (
-                <View style={{ width: 80 }} />
+                <View style={{ width: 70 }} />
               )}
 
               <TouchableOpacity
@@ -382,8 +369,13 @@ export const InteractiveTourGuide = ({ visible, onClose, onNavigateFeature }) =>
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(5, 7, 10, 0.88)',
+    // Lighter scrim so the app UI behind stays visible
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
     justifyContent: 'space-between',
+  },
+  headerPanel: {
+    backgroundColor: '#0B0F17',
+    paddingBottom: 14,
   },
   topControls: {
     flexDirection: 'row',
@@ -444,102 +436,94 @@ const styles = StyleSheet.create({
   },
   spotlightContainer: {
     position: 'absolute',
+    alignSelf: 'center',
     alignItems: 'center',
     justifyContent: 'center',
-    width: 70,
-    height: 70,
+    width: 80,
+    height: 80,
     zIndex: 5,
   },
   spotlightHalo: {
     position: 'absolute',
-    width: 66,
-    height: 66,
-    borderRadius: 33,
+    width: 74,
+    height: 74,
+    borderRadius: 37,
     borderWidth: 2,
     borderColor: '#FFD700',
-    backgroundColor: 'rgba(255, 215, 0, 0.25)',
+    backgroundColor: 'rgba(255, 215, 0, 0.18)',
   },
   spotlightCore: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     backgroundColor: '#FFD700',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#FFD700',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.8,
-    shadowRadius: 10,
+    shadowRadius: 12,
     elevation: 8,
   },
-  spotlightArrowDown: {
-    position: 'absolute',
-    bottom: -24,
-  },
   cardContainer: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     zIndex: 10,
   },
   guideCard: {
     backgroundColor: '#111722',
-    borderRadius: 22,
-    padding: 20,
+    borderRadius: 18,
+    padding: 14,
     borderWidth: 1.5,
     borderColor: 'rgba(255, 215, 0, 0.35)',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    elevation: 15,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.45,
+    shadowRadius: 16,
+    elevation: 12,
+    // Hard cap so the card never takes over the whole screen
+    maxHeight: SCREEN_HEIGHT * 0.58,
+    overflow: 'hidden',
   },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 10,
   },
   iconCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: 'rgba(255, 215, 0, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: 10,
     borderWidth: 1,
     borderColor: 'rgba(255, 215, 0, 0.3)',
+    flexShrink: 0,
   },
   headerTitles: {
     flex: 1,
+    minWidth: 0,
   },
   cardTitle: {
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: 0.3,
   },
   cardSubtitle: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#94A3B8',
-    marginTop: 2,
+    marginTop: 1,
   },
-  targetTag: {
-    backgroundColor: 'rgba(255, 215, 0, 0.12)',
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    borderWidth: 0.5,
-    borderColor: 'rgba(255, 215, 0, 0.3)',
-  },
-  targetTagText: {
-    color: '#FFD700',
-    fontSize: 10,
-    fontWeight: '700',
+  infoScroll: {
+    maxHeight: SCREEN_HEIGHT * 0.28,
   },
   infoBlock: {
     backgroundColor: '#0B0F17',
-    borderRadius: 14,
-    padding: 14,
-    gap: 12,
+    borderRadius: 12,
+    padding: 10,
+    gap: 8,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
   },
@@ -548,23 +532,23 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   infoBullet: {
-    width: 22,
+    width: 20,
     alignItems: 'center',
-    marginTop: 2,
+    marginTop: 1,
   },
   infoTextCol: {
     flex: 1,
     marginLeft: 6,
   },
   infoLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     color: '#E2E8F0',
-    marginBottom: 2,
+    marginBottom: 1,
   },
   infoDesc: {
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 11,
+    lineHeight: 15,
     color: '#94A3B8',
   },
   exploreActionBtn: {
@@ -574,39 +558,40 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 215, 0, 0.08)',
     borderWidth: 1,
     borderColor: 'rgba(255, 215, 0, 0.25)',
-    borderRadius: 12,
-    paddingVertical: 10,
-    marginTop: 14,
+    borderRadius: 10,
+    paddingVertical: 9,
+    marginTop: 10,
   },
   exploreActionText: {
     color: '#FFD700',
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
+    flexShrink: 1,
   },
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 16,
+    marginTop: 12,
   },
   backButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 10,
     gap: 4,
   },
   backButtonText: {
     color: '#94A3B8',
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
   },
   nextButton: {
     backgroundColor: '#FFD700',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#FFD700',
@@ -617,7 +602,7 @@ const styles = StyleSheet.create({
   },
   nextButtonText: {
     color: '#0B0E11',
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '800',
   },
 });

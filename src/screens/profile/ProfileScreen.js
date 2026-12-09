@@ -325,7 +325,7 @@ export const ProfileScreen = ({ navigation }) => {
         </TouchableOpacity>
 
         {/* Version Footer */}
-        <Text style={styles.versionText}>KTS Markets • Version 1.0.9</Text>
+        <Text style={styles.versionText}>KTS Markets • Version 1.0.11</Text>
 
         {/* Risk Disclaimer */}
         <RiskDisclaimer compact style={{ marginTop: 16 }} />

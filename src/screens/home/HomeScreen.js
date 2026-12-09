@@ -463,7 +463,7 @@ export const HomeScreen = ({ navigation }) => {
               </TouchableOpacity>
               <View style={styles.nameBlock}>
                 <View style={styles.greetingRow}>
-                  <Text style={styles.traderGreeting}>Hello, {user?.name?.split(' ')[0] || 'Trader'}</Text>
+                  <Text style={styles.traderGreeting} numberOfLines={1}>Hello, {user?.name?.split(' ')[0] || 'Trader'}</Text>
                   {Boolean(user?.is_premium) && (
                     <View style={styles.verifiedBadge}>
                       <Icon name="check-decagram" size={12} color="#FFD700" />
@@ -473,7 +473,7 @@ export const HomeScreen = ({ navigation }) => {
                 </View>
                 <View style={styles.sessionRow}>
                   <View style={styles.sessionDot} />
-                  <Text style={styles.sessionText}>Active Market Session (UTC)</Text>
+                  <Text style={styles.sessionText} numberOfLines={1}>Active Market Session (UTC)</Text>
                 </View>
               </View>
             </View>
@@ -540,9 +540,9 @@ export const HomeScreen = ({ navigation }) => {
                   <View style={styles.terminalLogoIcon}>
                     <Icon name="finance" size={18} color="#FFD700" />
                   </View>
-                  <Text style={styles.terminalTitle}>KTS 10-PIPS TERMINAL</Text>
+                  <Text style={styles.terminalTitle} numberOfLines={1}>KTS 10-PIPS TERMINAL</Text>
                   <View style={styles.serverBadge}>
-                    <Text style={styles.serverBadgeText}>
+                    <Text style={styles.serverBadgeText} numberOfLines={1}>
                       {bot?.mt5_server || 'Exness-MT5 Real'}
                     </Text>
                   </View>
@@ -1016,8 +1016,6 @@ export const HomeScreen = ({ navigation }) => {
             })
           )}
         </View>
-
-        {/* Financial Risk Warning */}
         <RiskDisclaimer style={{ marginTop: 20, marginBottom: 30 }} />
       </ScrollView>
 
@@ -1101,6 +1099,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    flex: 1,
+    minWidth: 0,
   },
   drawerButton: {
     width: 42,
@@ -1114,6 +1114,8 @@ const styles = StyleSheet.create({
   },
   nameBlock: {
     justifyContent: 'center',
+    flex: 1,
+    minWidth: 0,
   },
   greetingRow: {
     flexDirection: 'row',
@@ -1125,6 +1127,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: 0.3,
+    flexShrink: 1,
   },
   verifiedBadge: {
     flexDirection: 'row',
@@ -1153,16 +1156,20 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
     backgroundColor: '#00E676',
+    flexShrink: 0,
   },
   sessionText: {
     fontSize: 11,
     color: '#64748B',
     fontWeight: '600',
+    flexShrink: 1,
   },
   headerActionButtons: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 0,
+    marginLeft: 8,
   },
   guideButton: {
     width: 36,
@@ -1263,11 +1270,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 14,
+    gap: 8,
   },
   terminalHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flex: 1,
+    minWidth: 0,
+    flexShrink: 1,
   },
   terminalLogoIcon: {
     width: 28,
@@ -1276,18 +1287,21 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 215, 0, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   terminalTitle: {
     fontSize: 12,
     fontWeight: '800',
     color: '#FFD700',
     letterSpacing: 0.8,
+    flexShrink: 1,
   },
   serverBadge: {
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
+    flexShrink: 1,
   },
   serverBadgeText: {
     fontSize: 9,
@@ -1295,7 +1309,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   eyeToggleBtn: {
-    padding: 4,
+    padding: 6,
+    marginLeft: 4,
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   balanceMetricRow: {
     flexDirection: 'row',

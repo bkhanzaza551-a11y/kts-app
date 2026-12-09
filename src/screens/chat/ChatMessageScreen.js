@@ -513,8 +513,8 @@ export const ChatMessageScreen = ({ route, navigation }) => {
           </View>
         )}
 
-        {/* Input Bar */}
-        <View style={[styles.inputBar, { paddingBottom: isKeyboardVisible ? 8 : Math.max(insets.bottom, 12) }]}>
+        {/* Input Bar — lifted above the floating bottom tab bar when keyboard is closed */}
+        <View style={[styles.inputBar, { paddingBottom: isKeyboardVisible ? 8 : Math.max(insets.bottom, 10) + 70 + 16 }]}>
           {/* Cooldown Timer Bar */}
           {cooldown > 0 && (
             <View style={styles.cooldownContainer}>

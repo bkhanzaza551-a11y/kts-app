@@ -4,6 +4,7 @@ import {
   Animated,
   Dimensions,
   Image,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,7 +21,7 @@ import { triggerHaptic } from '../../utils/haptics';
 import { findAvatarPresetFromUrl } from '../../constants/avatarPresets';
 
 const { width } = Dimensions.get('window');
-const MENU_WIDTH = Math.min(width * 0.78, 380);
+const MENU_WIDTH = Math.min(width * 0.66, 300);
 
 const MENU_ITEMS = [
   { icon: 'account-circle-outline', title: 'My Profile', screen: 'Profile' },
@@ -115,6 +116,13 @@ export const SideMenu = ({ isVisible, onClose, onStartTour }) => {
   };
 
   return (
+    <Modal
+      visible={shouldRender}
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
     <View style={styles.root} pointerEvents={isVisible ? 'auto' : 'none'}>
       <Pressable
         style={StyleSheet.absoluteFill}
@@ -134,7 +142,7 @@ export const SideMenu = ({ isVisible, onClose, onStartTour }) => {
           accessibilityRole="button"
           accessibilityLabel="Close side menu"
         >
-          <Icon name="close" size={38} color="#FFFFFF" />
+          <Icon name="close" size={32} color="#FFFFFF" />
         </TouchableOpacity>
       </Animated.View>
 
@@ -142,7 +150,7 @@ export const SideMenu = ({ isVisible, onClose, onStartTour }) => {
         style={[styles.menuContainer, menuAnimatedStyle]}
       >
         <TouchableOpacity
-          style={[styles.profileHeader, { paddingTop: insets.top + 34 }]}
+          style={[styles.profileHeader, { paddingTop: insets.top + 22 }]}
           activeOpacity={0.8}
           onPress={() => navigateToMoreScreen('Profile')}
           accessibilityRole="button"
@@ -152,7 +160,7 @@ export const SideMenu = ({ isVisible, onClose, onStartTour }) => {
             {localAvatar || user?.avatar ? (
               <Image source={localAvatar?.source || { uri: user.avatar }} style={styles.avatarImage} />
             ) : (
-              <Icon name="account" size={38} color="#111111" />
+              <Icon name="account" size={30} color="#111111" />
             )}
           </View>
           <View style={styles.profileInfo}>
@@ -177,7 +185,7 @@ export const SideMenu = ({ isVisible, onClose, onStartTour }) => {
                 accessibilityRole="button"
                 accessibilityLabel={item.title}
               >
-                <Icon name={item.icon} size={27} color="#111111" style={styles.menuIcon} />
+                <Icon name={item.icon} size={23} color="#111111" style={styles.menuIcon} />
                 <Text style={styles.menuText}>{item.title}</Text>
               </TouchableOpacity>
             ))}
@@ -189,15 +197,16 @@ export const SideMenu = ({ isVisible, onClose, onStartTour }) => {
               accessibilityRole="button"
               accessibilityLabel="Log out"
             >
-              <Icon name="logout" size={27} color="#D92D20" style={styles.menuIcon} />
+              <Icon name="logout" size={23} color="#D92D20" style={styles.menuIcon} />
               <Text style={styles.logoutText}>Log Out</Text>
             </TouchableOpacity>
 
-            <Text style={[styles.appVersion, versionInsetStyle]}>KTS Markets v1.0.9</Text>
+            <Text style={[styles.appVersion, versionInsetStyle]}>KTS Markets v1.0.11</Text>
           </ScrollView>
         </View>
       </Animated.View>
     </View>
+    </Modal>
   );
 };
 
@@ -235,43 +244,43 @@ const styles = StyleSheet.create({
     elevation: 24,
   },
   profileHeader: {
-    minHeight: 205,
-    paddingHorizontal: 26,
-    paddingBottom: 28,
+    minHeight: 150,
+    paddingHorizontal: 20,
+    paddingBottom: 20,
     backgroundColor: '#000000',
     flexDirection: 'row',
     alignItems: 'flex-end',
   },
   avatar: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     backgroundColor: '#F2F2EA',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   avatarImage: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
   },
   profileInfo: {
     flex: 1,
-    marginLeft: 18,
-    paddingBottom: 5,
+    marginLeft: 14,
+    paddingBottom: 4,
   },
   profileName: {
-    fontSize: 22,
-    lineHeight: 27,
+    fontSize: 18,
+    lineHeight: 23,
     fontWeight: '900',
     color: '#FFFFFF',
     letterSpacing: 0.3,
   },
   profileLink: {
-    marginTop: 7,
-    fontSize: 16,
-    lineHeight: 21,
+    marginTop: 5,
+    fontSize: 14,
+    lineHeight: 18,
     fontWeight: '600',
     color: '#BDBDBD',
   },
@@ -283,8 +292,8 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   menuItem: {
-    minHeight: 80,
-    paddingHorizontal: 27,
+    minHeight: 56,
+    paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -292,13 +301,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   menuIcon: {
-    width: 34,
-    marginRight: 16,
+    width: 28,
+    marginRight: 14,
   },
   menuText: {
     flex: 1,
-    fontSize: 17,
-    lineHeight: 23,
+    fontSize: 15,
+    lineHeight: 20,
     color: '#292929',
     fontWeight: '700',
   },
@@ -307,8 +316,8 @@ const styles = StyleSheet.create({
   },
   logoutText: {
     flex: 1,
-    fontSize: 17,
-    lineHeight: 23,
+    fontSize: 15,
+    lineHeight: 20,
     color: '#D92D20',
     fontWeight: '700',
   },
