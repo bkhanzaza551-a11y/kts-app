@@ -6,7 +6,7 @@ import { TYPOGRAPHY } from '../../theme/typography';
 import { SPACING, RADIUS } from '../../theme/spacing';
 import { Badge } from '../../components/common/Badge';
 import { EmptyState } from '../../components/common/EmptyState';
-import { formatDate } from '../../utils/formatters';
+import { formatDate, formatPrice } from '../../utils/formatters';
 import { fetchBotTrades } from '../../store/botSlice';
 import { useCurrency } from '../../context/CurrencyContext';
 
@@ -37,12 +37,13 @@ export const BotTradesScreen = () => {
         </View>
         <Badge text={item.result === 'win' ? 'WIN' : item.result === 'loss' ? 'LOSS' : item.status?.toUpperCase()} variant={item.result || item.status || 'pending'} />
       </View>
+      <Text style={styles.lot}>Lot size: {item.volume ?? '--'}</Text>
       <View style={styles.prices}>
-        <View style={styles.priceCol}><Text style={styles.priceLabel}>Entry</Text><Text style={styles.priceVal}>{formatAmount(item.open_price || item.entry_price)}</Text></View>
-        <View style={styles.priceCol}><Text style={styles.priceLabel}>Close</Text><Text style={styles.priceVal}>{formatAmount(item.close_price)}</Text></View>
+        <View style={styles.priceCol}><Text style={styles.priceLabel}>Entry</Text><Text style={styles.priceVal}>{formatPrice(item.open_price ?? item.entry_price, item.symbol || '')}</Text></View>
+        <View style={styles.priceCol}><Text style={styles.priceLabel}>Close</Text><Text style={styles.priceVal}>{formatPrice(item.close_price, item.symbol || '')}</Text></View>
         <View style={styles.priceCol}><Text style={styles.priceLabel}>P/L</Text><Text style={[styles.priceVal, { color: (item.profit || 0) >= 0 ? COLORS.green : COLORS.red }]}>{item.profit != null ? `${item.profit >= 0 ? '+' : ''}${formatAmount(item.profit)}` : '--'}</Text></View>
       </View>
-      <Text style={styles.time}>{formatDate(item.opened_at || item.created_at, 'datetime')}</Text>
+      <Text style={styles.time}>Opened: {formatDate(item.opened_at || item.created_at, 'datetime')}{item.closed_at ? ` · Closed: ${formatDate(item.closed_at, 'datetime')}` : ''}</Text>
     </View>
   );
 
@@ -77,6 +78,7 @@ const styles = StyleSheet.create({
   tradeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   symbol: { ...TYPOGRAPHY.h4, color: COLORS.white },
   type: { ...TYPOGRAPHY.body3, color: COLORS.silver, marginTop: 2 },
+  lot: { ...TYPOGRAPHY.caption, color: COLORS.silver, marginTop: SPACING.sm },
   prices: { flexDirection: 'row', justifyContent: 'space-between', marginTop: SPACING.md, backgroundColor: COLORS.darkSurface, borderRadius: RADIUS.sm, padding: SPACING.md },
   priceCol: { flex: 1, alignItems: 'center' },
   priceLabel: { ...TYPOGRAPHY.caption, color: COLORS.grey },
