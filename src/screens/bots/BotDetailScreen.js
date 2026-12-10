@@ -35,13 +35,16 @@ export const BotDetailScreen = ({ navigation }) => {
   }, [budget, bot]);
 
   const handleBuyWhatsApp = () => {
-    const number = bot?.whatsapp_number || '+923371244640';
-    const clean = number.replace(/[^0-9]/g, '');
+    const clean = (bot?.whatsapp_number || '').replace(/[^0-9]/g, '');
+    if (!clean) {
+      Alert.alert('Contact unavailable', 'The bot contact number is not configured yet. Please use Support & Help.');
+      return;
+    }
     const message = encodeURIComponent(
       `Hi! I want to buy the KTS Trading Bot (${bot?.name || 'KTS10 Pips Bot'}). Please share the pricing and payment details. Thank you.`
     );
     Linking.openURL(`https://wa.me/${clean}?text=${message}`).catch(() =>
-      Alert.alert('Error', 'Unable to open WhatsApp. Make sure WhatsApp is installed.')
+      Alert.alert('Unable to open contact', 'Please try again or use Support & Help.')
     );
   };
 
