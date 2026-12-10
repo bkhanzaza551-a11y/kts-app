@@ -63,6 +63,13 @@ export const NotificationScreen = ({ navigation }) => {
     if (!item.is_read) {
       dispatch(markNotificationAsRead(item.id));
     }
+    if (item.signal_id) {
+      navigation.getParent()?.navigate('Markets', {
+        screen: 'SignalDetail',
+        params: { signalId: item.signal_id },
+      });
+      return;
+    }
     navigation.navigate('NewsDetail', { news: item });
   };
 
