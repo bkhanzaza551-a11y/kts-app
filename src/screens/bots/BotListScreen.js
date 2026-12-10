@@ -203,14 +203,14 @@ export const BotListScreen = ({ navigation }) => {
 
           {/* Account Stats */}
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Account Stats</Text>
+            <Text style={styles.cardTitle}>Reported Bot Stats</Text>
             <View style={styles.statsGrid}>
               <View style={styles.statBox}>
-                <Text style={styles.statLabel}>Total Trades</Text>
+                <Text style={styles.statLabel}>Reported Trades</Text>
                 <Text style={styles.statValue}>{bot.total_trades || 0}</Text>
               </View>
               <View style={styles.statBox}>
-                <Text style={styles.statLabel}>Win Rate</Text>
+                <Text style={styles.statLabel}>Reported Win Rate</Text>
                 <Text style={styles.statValue}>{formatWinRate(bot.winning_trades, bot.total_trades)}</Text>
               </View>
               <View style={styles.statBox}>

@@ -595,12 +595,12 @@ export const HomeScreen = ({ navigation }) => {
               <View style={styles.terminalStatsGrid}>
                 <View style={styles.statBox}>
                   <Text style={styles.statValue}>{botWinRate}</Text>
-                  <Text style={styles.statLabel}>Win Rate</Text>
+                  <Text style={styles.statLabel}>Reported Win %</Text>
                 </View>
                 <View style={styles.statDivider} />
                 <View style={styles.statBox}>
                   <Text style={styles.statValue}>{botTradeCount}</Text>
-                  <Text style={styles.statLabel}>Total Trades</Text>
+                  <Text style={styles.statLabel}>Reported Trades</Text>
                 </View>
                 <View style={styles.statDivider} />
                 <View style={styles.statBox}>

@@ -53,8 +53,8 @@ export const BotTradesScreen = () => {
         data={trades}
         keyExtractor={(item, i) => String(item.id || i)}
         renderItem={renderTrade}
-        ListHeaderComponent={<Text style={styles.context}>Bot-wide trade history. These trades may not be from your account.</Text>}
-        ListEmptyComponent={!tradesLoading && !tradesError ? <EmptyState icon="📈" title="No Trades" message="No trade history yet" /> : null}
+        ListHeaderComponent={<Text style={styles.context}>Recorded bot trades. These may not be from your account. Reported bot stats are separate from this history.</Text>}
+        ListEmptyComponent={!tradesLoading && !tradesError ? <EmptyState icon="📈" title="No Recorded Trades" message="No trade records are available yet" /> : null}
         ListFooterComponent={tradesLoading ? <ActivityIndicator color={COLORS.gold} /> : tradesError ? (
           <TouchableOpacity onPress={() => dispatch(fetchBotTrades({ page: tradesPage ? tradesPage + 1 : 1 }))}>
             <Text style={styles.retry}>{tradesError} Tap to retry.</Text>
