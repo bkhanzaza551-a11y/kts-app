@@ -1,0 +1,56 @@
+package com.ktsmarkets
+
+import android.app.DownloadManager
+import android.content.Context
+import android.net.Uri
+import android.os.Environment
+import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReactContextBaseJavaModule
+import com.facebook.react.bridge.ReactMethod
+import java.io.File
+
+class BotDownloadModule(private val reactContext: ReactApplicationContext) :
+  ReactContextBaseJavaModule(reactContext) {
+
+  override fun getName() = "BotDownload"
+
+  @ReactMethod
+  fun enqueue(url: String, fileName: String, promise: Promise) {
+    try {
+      val uri = Uri.parse(url)
+      if (uri.scheme != "https" || uri.host.isNullOrBlank()) {
+        promise.reject("INVALID_URL", "A secure download link is required.")
+        return
+      }
+
+      val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
+        .replace(Regex("[\\p{Cntrl}<>:\"|?*]"), "_")
+        .take(120)
+        .ifBlank { "KTS_Bot.ex5" }
+      val request = DownloadManager.Request(uri)
+        .setTitle(safeName)
+        .setDescription("KTS Markets bot file")
+        .setMimeType("application/octet-stream")
+        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+
+      // The app requests storage permission on Android 9 and below before calling this.
+      val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+      val stem = safeName.substringBeforeLast('.', safeName)
+      val suffix = if (safeName.contains('.')) "." + safeName.substringAfterLast('.') else ""
+      var uniqueName = safeName
+      var index = 1
+      while (File(downloads, uniqueName).exists()) {
+        uniqueName = "$stem ($index)$suffix"
+        index++
+      }
+      request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, uniqueName)
+
+      val manager = reactContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+      manager.enqueue(request)
+      promise.resolve(true)
+    } catch (error: Exception) {
+      promise.reject("DOWNLOAD_START_FAILED", "Unable to start the bot file download.", error)
+    }
+  }
+}

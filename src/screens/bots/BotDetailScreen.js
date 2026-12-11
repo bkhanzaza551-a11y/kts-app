@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, KeyboardAvoidingView, Platform, TouchableOpacity, Linking, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, KeyboardAvoidingView, Platform, TouchableOpacity, Linking, Alert, NativeModules, PermissionsAndroid } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { COLORS } from '../../theme/colors';
@@ -70,11 +70,21 @@ export const BotDetailScreen = ({ navigation }) => {
       if (!url) {
         throw new Error('The secure download link could not be created.');
       }
-      const supported = await Linking.canOpenURL(url).catch(() => true);
-      if (supported) {
-        await Linking.openURL(url);
+      if (Platform.OS === 'android') {
+        if (!NativeModules.BotDownload) {
+          throw new Error('Device download service is unavailable. Please update the app.');
+        }
+        if (Platform.Version <= 28) {
+          const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE);
+          if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+            Alert.alert('Storage permission needed', 'Allow storage access to save the bot file in Downloads.');
+            return;
+          }
+        }
+        await NativeModules.BotDownload.enqueue(url, botFile?.file_name || 'KTS_Bot.ex5');
+        Alert.alert('Download started', 'The bot file is downloading to your Downloads folder.');
       } else {
-        Alert.alert('Download Error', 'Unable to start file download on your device.');
+        await Linking.openURL(url);
       }
     } catch (err) {
       Alert.alert('Download Error', err.message || 'Unable to download file.');
