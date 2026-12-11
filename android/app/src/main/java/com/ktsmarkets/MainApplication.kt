@@ -1,6 +1,9 @@
 package com.ktsmarkets
 
 import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -35,6 +38,15 @@ class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val channel = NotificationChannel(
+        "kts_signals",
+        "Trading signals and alerts",
+        NotificationManager.IMPORTANCE_HIGH
+      )
+      channel.description = "KTS Markets signal and account notifications"
+      getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+    }
     SoLoader.init(this, OpenSourceMergedSoMapping)
     if (BuildConfig.IS_NEW_ARCHITECTURE_ENABLED) {
       // If you opted-in for the New Architecture, we load the native entry point for this app.
