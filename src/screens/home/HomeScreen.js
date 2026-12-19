@@ -417,7 +417,10 @@ export const HomeScreen = ({ navigation }) => {
           ? 'Live updates are unavailable. Tap to retry.'
           : 'Live quotes are syncing. Pull down to refresh.',
       };
-  const hasEquity = bot?.equity !== null && bot?.equity !== undefined;
+  const accountEquity = Number(bot?.equity);
+  const hasEquity = bot?.equity !== null
+    && bot?.equity !== undefined
+    && Number.isFinite(accountEquity);
   const netProfit = Number(bot?.net_profit || 0);
   const hasBotStats = Boolean(bot);
   const botWinRate = hasBotStats ? `${Number(bot?.win_rate || 0).toFixed(1)}%` : '—';
@@ -572,8 +575,8 @@ export const HomeScreen = ({ navigation }) => {
                     {isBalanceHidden
                       ? '••••••••••'
                       : hasEquity
-                        ? formatAmount(Number(bot.equity))
-                        : '—'}
+                        ? formatAmount(accountEquity)
+                        : 'Not set'}
                   </Text>
                 </View>
 
