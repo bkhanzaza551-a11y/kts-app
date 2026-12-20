@@ -1,11 +1,26 @@
-import { Platform, Alert, PermissionsAndroid } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform, Alert, Linking, NativeModules, PermissionsAndroid } from 'react-native';
 import { store } from '../store';
 import { fetchNotifications, fetchUnreadCount } from '../store/notificationSlice';
 import { fetchSignals } from '../store/signalSlice';
+import { loadProfile } from '../store/authSlice';
 import client from '../api/client';
 
 let messaging = null;
+
+const navigateFromNotification = (navigation, data = {}) => {
+  if (data.type === 'partner_approved') {
+    store.dispatch(loadProfile());
+  } else if (data.type === 'bot_access_approved' || data.screen === 'BotDetail') {
+    const botId = Number(data.bot_id || 0);
+    navigation?.navigate('Bots', botId ? { screen: 'BotDetail', params: { botId } } : { screen: 'BotList' });
+  } else if (data.type === 'account_request_rejected' || data.screen === 'Demo') {
+    navigation?.navigate('Bots', { screen: 'Demo' });
+  } else if (data.signal_id) {
+    navigation?.navigate('Markets', { screen: 'SignalDetail', params: { signalId: data.signal_id } });
+  } else {
+    navigation?.navigate('Markets');
+  }
+};
 
 try {
   const fm = require('@react-native-firebase/messaging');
@@ -21,11 +36,6 @@ export async function requestNotificationPermission() {
       const permission = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
       const alreadyGranted = await PermissionsAndroid.check(permission);
       if (!alreadyGranted) {
-        // Respect a previous denial. A later grant in system settings is
-        // detected by check() above on the next launch.
-        const askedBefore = await AsyncStorage.getItem('kts_notifications_permission_asked');
-        if (askedBefore === 'true') return false;
-        await AsyncStorage.setItem('kts_notifications_permission_asked', 'true');
         const granted = await PermissionsAndroid.request(permission, {
           title: 'KTS Markets Notifications',
           message: 'KTS Markets needs notification permission to send you trading signals, alerts, and updates.',
@@ -34,6 +44,14 @@ export async function requestNotificationPermission() {
         });
         if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
           console.log('[Push] Android POST_NOTIFICATIONS denied');
+          Alert.alert(
+            'Enable notifications',
+            'Notifications are currently blocked. Open KTS Markets app settings and allow notifications to receive signals and account updates.',
+            [
+              { text: 'Not now', style: 'cancel' },
+              { text: 'Open Settings', onPress: () => Linking.openSettings() },
+            ],
+          );
           return false;
         }
       }
@@ -42,10 +60,16 @@ export async function requestNotificationPermission() {
     }
   }
 
-  // Now request Firebase permission
   if (!messaging) {
     console.log('[Push] Firebase messaging not initialized');
     return false;
+  }
+
+  // Android permission is controlled by POST_NOTIFICATIONS. Firebase's
+  // requestPermission is an Apple authorization API and must not decide the
+  // Android result.
+  if (Platform.OS === 'android') {
+    return true;
   }
 
   try {
@@ -69,6 +93,9 @@ export async function getFCMToken() {
   }
 
   try {
+    if (Platform.OS === 'ios' && messaging().registerDeviceForRemoteMessages) {
+      await messaging().registerDeviceForRemoteMessages();
+    }
     const token = await messaging().getToken();
     console.log('[Push] FCM Token:', token ? token.substring(0, 20) + '...' : 'null');
     return token;
@@ -111,7 +138,8 @@ export function setupNotificationListeners(navigation) {
   const unsubscribeForeground = messaging().onMessage(async remoteMessage => {
     console.log('[Push] Foreground notification:', JSON.stringify(remoteMessage).substring(0, 200));
 
-    const { title, body } = remoteMessage.notification || {};
+    const title = remoteMessage.notification?.title || remoteMessage.data?.title;
+    const body = remoteMessage.notification?.body || remoteMessage.data?.body;
     const data = remoteMessage.data || {};
 
     // Refresh notifications & unread count
@@ -123,17 +151,21 @@ export function setupNotificationListeners(navigation) {
       store.dispatch(fetchSignals());
     }
 
-    // Show in-app alert for foreground
+    const openNotificationDestination = () => navigateFromNotification(navigation, data);
+
+    // Firebase does not show Android notification messages while the app is in
+    // the foreground, so post a real system-tray notification ourselves.
     if (title && body) {
-      Alert.alert(title, body, [
-        { text: 'OK', onPress: () => {
-          if (data.signal_id && navigation) {
-            navigation.navigate('Markets', { screen: 'SignalDetail', params: { signalId: data.signal_id } });
-          } else if (navigation) {
-            navigation.navigate('Markets');
-          }
-        }},
-      ]);
+      if (Platform.OS === 'android' && NativeModules.KtsNotification?.display) {
+        try {
+          await NativeModules.KtsNotification.display(title, body);
+        } catch (notificationError) {
+          console.log('[Push] Foreground system notification error:', notificationError);
+          Alert.alert(title, body, [{ text: 'Open', onPress: openNotificationDestination }]);
+        }
+      } else {
+        Alert.alert(title, body, [{ text: 'Open', onPress: openNotificationDestination }]);
+      }
     }
   });
 
@@ -142,11 +174,7 @@ export function setupNotificationListeners(navigation) {
     console.log('[Push] Notification opened:', remoteMessage);
     const data = remoteMessage.data || {};
 
-    if (data.signal_id && navigation) {
-      navigation.navigate('Markets', { screen: 'SignalDetail', params: { signalId: data.signal_id } });
-    } else if (navigation) {
-      navigation.navigate('Markets');
-    }
+    navigateFromNotification(navigation, data);
   });
 
   // Quit state tap handler
@@ -156,11 +184,7 @@ export function setupNotificationListeners(navigation) {
       console.log('[Push] Quit state notification:', remoteMessage);
       const data = remoteMessage.data || {};
       setTimeout(() => {
-        if (data.signal_id && navigation) {
-          navigation.navigate('Markets', { screen: 'SignalDetail', params: { signalId: data.signal_id } });
-        } else if (navigation) {
-          navigation.navigate('Markets');
-        }
+        navigateFromNotification(navigation, data);
       }, 2000);
     }
   });
