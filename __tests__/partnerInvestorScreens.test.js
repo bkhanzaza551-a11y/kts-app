@@ -20,9 +20,8 @@ jest.mock('react-native', () => ({
 }));
 jest.mock('react-native-vector-icons/MaterialCommunityIcons', () => 'Icon');
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
-jest.mock('react-redux', () => ({ useSelector: selector => selector({ auth: { user: { roles: [{ slug: 'partner' }] } } }) }));
 jest.mock('../src/api/referrals', () => ({ referralApi: {
-  getInvestorAccounts: jest.fn(), revealInvestorPassword: jest.fn(), getOwnInvestorAccount: jest.fn(), saveInvestorAccount: jest.fn(), removeInvestorAccount: jest.fn(),
+  getInvestorAccounts: jest.fn(), getOwnInvestorAccount: jest.fn(), saveInvestorAccount: jest.fn(), removeInvestorAccount: jest.fn(),
 } }));
 
 const nav = { goBack: jest.fn(), navigate: jest.fn() };
@@ -44,16 +43,15 @@ beforeEach(() => {
   referralApi.saveInvestorAccount.mockResolvedValue({ data: { data: { id: 1 } } });
   referralApi.removeInvestorAccount.mockResolvedValue({ data: { data: null } });
   referralApi.getInvestorAccounts.mockResolvedValue(page([account]));
-  referralApi.revealInvestorPassword.mockResolvedValue({ data: { data: { investor_password: 'ReadOnlySecret' } } });
 });
-afterEach(() => { if (tree) act(() => tree.unmount()); tree = null; });
+afterEach(() => { if (tree) { act(() => tree.unmount()); } tree = null; });
 
 it('requires consent and sends a read-only account, then clears the password', async () => {
   await open(PartnerInvestorAccountFormScreen);
   await act(async () => { await button('Share investor account').props.onPress(); });
   expect(referralApi.saveInvestorAccount).not.toHaveBeenCalled();
-  act(() => field('MT5 account login').props.onChangeText('00a1234'));
-  act(() => field('MT5 server ID or name').props.onChangeText(' Demo-MT5 '));
+  act(() => field('Exness ID').props.onChangeText('00a1234'));
+  act(() => field('Server name').props.onChangeText(' Demo-MT5 '));
   act(() => field('Investor password').props.onChangeText(' ReadOnlySecret '));
   expect(field('Investor password').props.secureTextEntry).toBe(true);
   act(() => tree.root.findByType('Switch').props.onValueChange(true));
@@ -72,26 +70,16 @@ it('keeps an existing password private and supports confirmed removal', async ()
   const buttons = Alert.alert.mock.calls.at(-1)[2];
   await act(async () => { await buttons.find(b => b.text === 'Remove').onPress(); });
   expect(referralApi.removeInvestorAccount).toHaveBeenCalledTimes(1);
-  expect(field('MT5 account login').props.value).toBe('');
+  expect(field('Exness ID').props.value).toBe('');
 });
 
-it('does not expose secrets in the directory until explicitly requested and hides them again', async () => {
+it('lists Exness ID and server but never exposes investor passwords', async () => {
   await open(PartnerInvestorAccountsScreen);
   expect(text()).toContain('Partner One');
+  expect(text()).toContain('001234');
+  expect(text()).toContain('Demo-MT5');
   expect(text()).not.toContain('ReadOnlySecret');
-  await act(async () => field('Show investor password').props.onPress());
-  expect(text()).toContain('ReadOnlySecret');
-  await act(async () => field('Hide investor password').props.onPress());
-  expect(text()).not.toContain('ReadOnlySecret');
-});
-
-it('discards a password response if the user leaves the screen while it is loading', async () => {
-  const pending = deferred(); referralApi.revealInvestorPassword.mockReturnValue(pending.promise);
-  await open(PartnerInvestorAccountsScreen);
-  act(() => { field('Show investor password').props.onPress(); });
-  act(() => { [...mockFocus].forEach(cleanup => cleanup?.()); });
-  await act(async () => { pending.resolve({ data: { data: { investor_password: 'StaleSecret' } } }); });
-  expect(text()).not.toContain('StaleSecret');
+  expect(tree.root.findAllByProps({ accessibilityLabel: 'Show investor password' })).toHaveLength(0);
 });
 
 it('ignores a stale page response after a newer refresh', async () => {
@@ -106,14 +94,10 @@ it('ignores a stale page response after a newer refresh', async () => {
   expect(text()).not.toContain('Stale Partner');
 });
 
-it('keeps the password masked when reveal fails and allows another attempt', async () => {
-  referralApi.revealInvestorPassword.mockRejectedValueOnce(new Error('Account no longer available'));
+it('lets every signed-in user open the investor details form', async () => {
   await open(PartnerInvestorAccountsScreen);
-  await act(async () => field('Show investor password').props.onPress());
-  expect(Alert.alert).toHaveBeenCalledWith('Investor access', 'Account no longer available');
-  expect(text()).not.toContain('ReadOnlySecret');
-  await act(async () => field('Show investor password').props.onPress());
-  expect(text()).toContain('ReadOnlySecret');
+  await pressText('Add or update my investor details');
+  expect(nav.navigate).toHaveBeenCalledWith('PartnerInvestorAccountForm');
 });
 
 it('does not duplicate cards when accounts move between pages during updates', async () => {

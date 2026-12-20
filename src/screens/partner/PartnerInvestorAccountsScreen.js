@@ -3,7 +3,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useSelector } from 'react-redux';
 import { referralApi } from '../../api/referrals';
 
 const C = { bg: '#0B0D10', card: '#15191D', line: '#242A30', text: '#F0F2F4', muted: '#9AA4AF', gold: '#D8B459' };
@@ -17,35 +16,17 @@ const Heading = ({ navigation, title, subtitle }) => <>
 const PartnerAvatar = ({ name }) => <View style={s.avatar}><Text style={s.avatarText}>{String(name || 'P').trim().charAt(0).toUpperCase()}</Text></View>;
 
 const AccountCard = ({ account }) => {
-  const [password, setPassword] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [visible, setVisible] = useState(false);
-  const requestEpoch = useRef(0);
-  useFocusEffect(useCallback(() => () => { requestEpoch.current += 1; setPassword(null); setVisible(false); setBusy(false); }, []));
-  const toggle = async () => {
-    if (visible) { setVisible(false); setPassword(null); return; }
-    setBusy(true);
-    const epoch = requestEpoch.current;
-    try {
-      const result = await referralApi.revealInvestorPassword(account.id);
-      if (epoch !== requestEpoch.current) { return; }
-      setPassword(result.data.data.investor_password); setVisible(true);
-    } catch (error) { Alert.alert('Investor access', error.message || 'Unable to load password. Refresh and try again.'); }
-    finally { setBusy(false); }
-  };
   return <View style={s.card}>
-    <View style={s.row}><PartnerAvatar name={account.partner_name} /><View style={s.identity}><Text style={s.name}>{account.partner_name}</Text><Text style={s.small}>MetaTrader 5 · Investor account</Text></View><Icon name="eye-outline" size={20} color={C.gold} /></View>
+    <View style={s.row}><PartnerAvatar name={account.user_name || account.partner_name} /><View style={s.identity}><Text style={s.name}>{account.user_name || account.partner_name}</Text><Text style={s.small}>Exness · Read-only investor account</Text></View><Icon name="shield-key-outline" size={20} color={C.gold} /></View>
     <View style={s.divider} />
-    <Text style={s.label}>MT5 LOGIN</Text><Text selectable style={s.login}>{account.mt5_login}</Text>
-    <Text style={s.label}>MT5 SERVER ID / NAME</Text><Text selectable style={s.value}>{account.mt5_server}</Text>
-    <View style={s.passwordRow}><View style={s.identity}><Text style={s.label}>INVESTOR PASSWORD</Text><Text selectable={visible} style={s.value}>{visible ? password : '••••••••••••'}</Text></View><TouchableOpacity disabled={busy} onPress={toggle} style={s.reveal} accessibilityLabel={visible ? 'Hide investor password' : 'Show investor password'}>{busy ? <ActivityIndicator color={C.gold} /> : <><Icon name={visible ? 'eye-off-outline' : 'eye-outline'} size={18} color={C.gold} /><Text style={s.gold}>{visible ? 'Hide' : 'Show'}</Text></>}</TouchableOpacity></View>
-    <Text style={s.small}>Use these details to sign in to MT5 with read-only access.</Text>
+    <Text style={s.label}>EXNESS ID</Text><Text selectable style={s.login}>{account.mt5_login}</Text>
+    <Text style={s.label}>SERVER NAME</Text><Text selectable style={s.value}>{account.mt5_server}</Text>
+    <Text style={s.small}>Investor passwords are encrypted and available only to authorized admins.</Text>
   </View>;
 };
 
 export const PartnerInvestorAccountsScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
-  const isPartner = useSelector(state => Boolean(state.auth?.user?.roles?.some(role => role.slug === 'partner')));
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -68,12 +49,12 @@ export const PartnerInvestorAccountsScreen = ({ navigation }) => {
   }, []);
   useFocusEffect(useCallback(() => { setLoading(true); load(); return () => { listRequest.current += 1; setAccounts([]); }; }, [load]));
   return <ScrollView style={s.container} contentContainerStyle={[s.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 120 }]} refreshControl={<RefreshControl refreshing={refreshing} tintColor={C.gold} onRefresh={() => { setRefreshing(true); load(); }} />}>
-    <Heading navigation={navigation} title="Partner accounts" subtitle="Explore MT5 investor accounts shared by KTS partners." />
-    <View style={s.notice}><Icon name="shield-check-outline" color={C.gold} size={20} /><Text style={s.noticeText}>Investor access is for viewing account activity. Trading and withdrawals are not available with an MT5 investor password.</Text></View>
-    {isPartner ? <TouchableOpacity style={s.primary} onPress={() => navigation.navigate('PartnerInvestorAccountForm')}><Text style={s.primaryText}>Share or update my MT5 account</Text></TouchableOpacity> : null}
+    <Heading navigation={navigation} title="Investor accounts" subtitle="View Exness IDs and server names shared by KTS users." />
+    <View style={s.notice}><Icon name="shield-check-outline" color={C.gold} size={20} /><Text style={s.noticeText}>Investor passwords stay encrypted and are never shown to other app users.</Text></View>
+    <TouchableOpacity style={s.primary} onPress={() => navigation.navigate('PartnerInvestorAccountForm')}><Text style={s.primaryText}>Add or update my investor details</Text></TouchableOpacity>
     {loading ? <ActivityIndicator color={C.gold} style={s.loader} /> : null}
     {error ? <View style={s.card}><Text style={s.subtitle}>{error}</Text><TouchableOpacity disabled={busy} onPress={() => load()} style={s.secondary}><Text style={s.gold}>Try again</Text></TouchableOpacity></View> : null}
-    {!loading && !error && !accounts.length ? <View style={s.empty}><Icon name="account-group-outline" color={C.gold} size={38} /><Text style={s.name}>No accounts shared yet</Text><Text style={s.subtitle}>Accounts will appear here when active partners share their investor details.</Text></View> : null}
+    {!loading && !error && !accounts.length ? <View style={s.empty}><Icon name="account-group-outline" color={C.gold} size={38} /><Text style={s.name}>No accounts shared yet</Text><Text style={s.subtitle}>Accounts will appear here when active users share their investor details.</Text></View> : null}
     {accounts.map(account => <AccountCard key={account.id} account={account} />)}
     {hasMore ? <TouchableOpacity disabled={busy} onPress={() => load(page + 1)} style={s.secondary}>{busy ? <ActivityIndicator color={C.gold} /> : <Text style={s.gold}>Load more accounts</Text>}</TouchableOpacity> : null}
   </ScrollView>;
@@ -102,7 +83,7 @@ export const PartnerInvestorAccountFormScreen = ({ navigation }) => {
   useFocusEffect(useCallback(() => { load(); return () => { formRequest.current += 1; setReady(false); setBusy(false); setForm({ mt5_login: '', mt5_server: '', investor_password: '' }); setConsent(false); }; }, [load]));
   const save = async () => {
     if (!/^\d{1,32}$/.test(form.mt5_login) || !form.mt5_server.trim() || (!existing && !form.investor_password) || !consent) {
-      Alert.alert('Check your details', 'Enter your MT5 login, server and investor password, then confirm sharing.'); return;
+      Alert.alert('Check your details', 'Enter your Exness ID, server name and investor password, then confirm.'); return;
     }
     setBusy(true);
     const request = formRequest.current;
@@ -121,18 +102,18 @@ export const PartnerInvestorAccountFormScreen = ({ navigation }) => {
     finally { setBusy(false); }
   } }]);
   return <KeyboardAvoidingView style={s.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40 }]}>
-    <Heading navigation={navigation} title="Your investor account" subtitle="Share a read-only view of your MT5 account under your partner name." />
+    <Heading navigation={navigation} title="Your investor details" subtitle="Add your Exness ID, server name and read-only investor password." />
     <View style={s.notice}><Icon name="lock-outline" color={C.gold} size={22} /><Text style={s.noticeText}>Enter your MT5 investor password only. Never enter your trading / master password. The app does not verify the password type with MT5.</Text></View>
     {loading ? <ActivityIndicator color={C.gold} style={s.loader} /> : !ready ? <TouchableOpacity style={s.secondary} onPress={load}><Text style={s.gold}>Retry</Text></TouchableOpacity> : <View style={s.card}>
       <Text style={s.name}>MetaTrader 5 details</Text>
-      <Text style={s.fieldLabel}>MT5 account login</Text><TextInput accessibilityLabel="MT5 account login" style={s.input} keyboardType="number-pad" editable={!busy} maxLength={32} value={form.mt5_login} onChangeText={v => setForm({ ...form, mt5_login: v.replace(/\D/g, '') })} placeholder="e.g. 12345678" placeholderTextColor={C.muted} />
-      <Text style={s.fieldLabel}>MT5 server ID / name</Text><TextInput accessibilityLabel="MT5 server ID or name" style={s.input} editable={!busy} maxLength={120} autoCapitalize="none" autoCorrect={false} value={form.mt5_server} onChangeText={v => setForm({ ...form, mt5_server: v })} placeholder="e.g. Exness-MT5Real" placeholderTextColor={C.muted} />
+      <Text style={s.fieldLabel}>Exness ID</Text><TextInput accessibilityLabel="Exness ID" style={s.input} keyboardType="number-pad" editable={!busy} maxLength={32} value={form.mt5_login} onChangeText={v => setForm({ ...form, mt5_login: v.replace(/\D/g, '') })} placeholder="e.g. 12345678" placeholderTextColor={C.muted} />
+      <Text style={s.fieldLabel}>Server name</Text><TextInput accessibilityLabel="Server name" style={s.input} editable={!busy} maxLength={120} autoCapitalize="none" autoCorrect={false} value={form.mt5_server} onChangeText={v => setForm({ ...form, mt5_server: v })} placeholder="e.g. Exness-MT5Real" placeholderTextColor={C.muted} />
       <Text style={s.fieldLabel}>Investor password</Text><TextInput accessibilityLabel="Investor password" style={s.input} editable={!busy} secureTextEntry autoCapitalize="none" autoCorrect={false} maxLength={255} value={form.investor_password} onChangeText={v => setForm({ ...form, investor_password: v })} placeholder={existing ? 'Leave blank to keep current password' : 'Read-only investor password'} placeholderTextColor={C.muted} />
-      <View style={s.consent}><Switch accessibilityLabel="Share investor details with all signed-in users" value={consent} disabled={busy} onValueChange={setConsent} trackColor={{ false: C.line, true: '#776339' }} thumbColor={consent ? C.gold : C.muted} /><Text style={s.noticeText}>I confirm this is my read-only investor password and agree to share these details with all signed-in app users.</Text></View>
+      <View style={s.consent}><Switch accessibilityLabel="Confirm investor details" value={consent} disabled={busy} onValueChange={setConsent} trackColor={{ false: C.line, true: '#776339' }} thumbColor={consent ? C.gold : C.muted} /><Text style={s.noticeText}>I confirm this is my read-only investor password. My Exness ID and server name may be listed in the app; the password is encrypted and admin-only.</Text></View>
       <TouchableOpacity disabled={busy || !consent} style={[s.primary, (!consent || busy) && s.disabled]} onPress={save}>{busy ? <ActivityIndicator color={C.bg} /> : <Text style={s.primaryText}>{existing ? 'Update shared account' : 'Share investor account'}</Text>}</TouchableOpacity>
       {existing ? <TouchableOpacity disabled={busy} style={s.secondary} onPress={remove}><Text style={s.danger}>Remove shared account</Text></TouchableOpacity> : null}
     </View>}
-    <TouchableOpacity style={s.secondary} onPress={() => navigation.navigate('PartnerInvestorAccounts')}><Text style={s.gold}>View partner accounts</Text><Icon name="arrow-top-right" color={C.gold} size={18} /></TouchableOpacity>
+    <TouchableOpacity style={s.secondary} onPress={() => navigation.navigate('PartnerInvestorAccounts')}><Text style={s.gold}>View investor accounts</Text><Icon name="arrow-top-right" color={C.gold} size={18} /></TouchableOpacity>
   </ScrollView></KeyboardAvoidingView>;
 };
 
