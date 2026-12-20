@@ -1,7 +1,7 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { BotListScreen } from '../screens/bots/BotListScreen';
-import { BotDetailScreen } from '../screens/bots/BotDetailScreen';
+import { BotCatalogScreen as BotListScreen } from '../screens/bots/BotCatalogScreen';
+import { BotCatalogDetailScreen as BotDetailScreen } from '../screens/bots/BotCatalogDetailScreen';
 import { BotTradesScreen } from '../screens/bots/BotTradesScreen';
 import { BotPurchaseScreen } from '../screens/bots/BotPurchaseScreen';
 import { DemoAccountScreen } from '../screens/demo/DemoAccountScreen';

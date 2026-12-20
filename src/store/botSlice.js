@@ -23,14 +23,18 @@ export const updateBot = createAsyncThunk('bots/update', async (data, { rejectWi
 
 const botSlice = createSlice({
   name: 'bots',
-  initialState: { bot: null, trades: [], tradesPage: 0, tradesLastPage: 1, tradesLoading: false, tradesError: null, isLoading: false, error: null },
+  initialState: { bot: null, bots: [], trades: [], tradesPage: 0, tradesLastPage: 1, tradesLoading: false, tradesError: null, isLoading: false, error: null },
   reducers: {
     clearBot: (s) => { s.bot = null; s.trades = []; s.tradesPage = 0; s.tradesLastPage = 1; s.tradesError = null; },
   },
   extraReducers: (builder) => {
     builder
       .addCase(fetchBot.pending, (s) => { s.isLoading = true; s.error = null; })
-      .addCase(fetchBot.fulfilled, (s, a) => { s.isLoading = false; s.bot = a.payload.data; })
+      .addCase(fetchBot.fulfilled, (s, a) => {
+        s.isLoading = false;
+        s.bots = Array.isArray(a.payload.data) ? a.payload.data : (a.payload.data ? [a.payload.data] : []);
+        s.bot = s.bots[0] || null;
+      })
       .addCase(fetchBot.rejected, (s, a) => { s.isLoading = false; s.error = a.payload; })
       .addCase(fetchBotTrades.pending, (s) => { s.tradesLoading = true; s.tradesError = null; })
       .addCase(fetchBotTrades.fulfilled, (s, a) => {
