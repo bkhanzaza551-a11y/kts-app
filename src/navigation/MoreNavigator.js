@@ -18,6 +18,7 @@ import { PaymentHistoryScreen } from '../screens/payments/PaymentHistoryScreen';
 import { LegalScreen } from '../screens/more/LegalScreen';
 import { ChangePasswordScreen } from '../screens/profile/ChangePasswordScreen';
 import { ChangeSecurityCodeScreen } from '../screens/profile/ChangeSecurityCodeScreen';
+import { PartnerInvestorAccountsScreen, PartnerInvestorAccountFormScreen } from '../screens/partner/PartnerInvestorAccountsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -47,5 +48,7 @@ export const MoreNavigator = () => (
     <Stack.Screen name="NewsDetail" component={NewsDetailScreen} options={{ headerShown: false }} />
     <Stack.Screen name="Support" component={SupportScreen} options={{ headerShown: false }} />
     <Stack.Screen name="SupportChat" component={SupportChatScreen} options={{ headerShown: false }} />
+    <Stack.Screen name="PartnerInvestorAccounts" component={PartnerInvestorAccountsScreen} options={{ headerShown: false }} />
+    <Stack.Screen name="PartnerInvestorAccountForm" component={PartnerInvestorAccountFormScreen} options={{ headerShown: false }} />
   </Stack.Navigator>
 );

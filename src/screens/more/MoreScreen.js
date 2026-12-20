@@ -50,6 +50,7 @@ export const MoreScreen = ({ navigation }) => {
     { 
       title: 'Account & Settings', 
       items: [
+        { icon: 'account-group-outline', iconColor: '#D8B459', label: 'Partner Accounts', screen: 'PartnerInvestorAccounts' },
         { icon: 'account-circle-outline', iconColor: '#9C27B0', label: 'My Profile', screen: 'Profile' },
         { icon: 'bell-outline', iconColor: '#FF9800', label: 'Notification Settings', screen: 'NotificationSettings' },
         { icon: 'vibrate', iconColor: '#E91E63', label: 'Haptic Feedback', isToggle: true },
