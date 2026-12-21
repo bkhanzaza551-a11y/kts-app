@@ -1,3 +1,4 @@
+import { getAiErrorMessage } from '../utils/aiErrors';
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { aiChatApi } from '../api/aiChat';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -13,8 +14,7 @@ export const sendMessage = createAsyncThunk(
       const res = await aiChatApi.send(message, history);
       return res.data.data;
     } catch (err) {
-      const errorMsg = err.response?.data?.message || err.response?.data?.error || err.message || 'Failed to send message';
-      return rejectWithValue(errorMsg);
+      return rejectWithValue(getAiErrorMessage(err));
     }
   }
 );
@@ -33,7 +33,7 @@ export const fetchChatStatus = createAsyncThunk('aiChat/status', async (_, { rej
     const res = await aiChatApi.status();
     return res.data;
   } catch (err) {
-    return rejectWithValue(err.message);
+    return rejectWithValue(getAiErrorMessage(err));
   }
 });
 

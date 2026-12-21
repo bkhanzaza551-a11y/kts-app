@@ -4,13 +4,16 @@ import { useDispatch, useSelector } from 'react-redux';
 import { COLORS } from '../../theme/colors';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { SPACING, RADIUS } from '../../theme/spacing';
-import { Button } from '../../components/common/Button';
-import { Input } from '../../components/common/Input';
+import { Button } from '../../components/auth/Button';
+import { Input } from '../../components/auth/Input';
 import { register, googleLogin, clearError } from '../../store/authSlice';
 import { validateName, validateEmail, validatePassword, validateConfirmPassword } from '../../utils/validators';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import '../../config/google';
+import { storage } from '../../utils/storage';
+import { normalizeReferralCode } from '../../utils/referralCode';
+import { referralApi } from '../../api/referrals';
 
 export const RegisterScreen = ({ navigation }) => {
   const [name, setName] = useState('');
@@ -19,6 +22,9 @@ export const RegisterScreen = ({ navigation }) => {
   const [confirm, setConfirm] = useState('');
   const [agree, setAgree] = useState(false);
   const [errors, setErrors] = useState({});
+  const [referralCode, setReferralCode] = useState('');
+  const [referralLocked, setReferralLocked] = useState(false);
+  const [referralManager, setReferralManager] = useState('');
   const dispatch = useDispatch();
   const { isLoading, error, isEmailVerificationPending, pendingEmail } = useSelector(s => s.auth);
 
@@ -33,12 +39,42 @@ export const RegisterScreen = ({ navigation }) => {
   }, [fadeAnim, slideAnim]);
 
   useEffect(() => {
+    storage.getPendingReferralCode().then(code => {
+      if (code) {
+        setReferralCode(code);
+        setReferralLocked(true);
+        referralApi.validateCode(code).then(response => {
+          setReferralManager(response.data?.data?.manager_name || 'KTS Partner');
+        }).catch(() => {
+          setReferralManager('');
+          setErrors(current => ({ ...current, referralCode: 'Invalid or inactive referral code' }));
+        });
+      }
+    });
+  }, []);
+
+  const verifyReferralCode = async (value = referralCode) => {
+    const code = normalizeReferralCode(value);
+    if (!code) { setReferralManager(''); return true; }
+    try {
+      const response = await referralApi.validateCode(code);
+      setReferralManager(response.data?.data?.manager_name || 'KTS Partner');
+      setErrors(current => ({ ...current, referralCode: null }));
+      return true;
+    } catch (_) {
+      setReferralManager('');
+      setErrors(current => ({ ...current, referralCode: 'Invalid or inactive referral code' }));
+      return false;
+    }
+  };
+
+  useEffect(() => {
     if (isEmailVerificationPending && pendingEmail) {
       navigation.replace('OtpVerification', { emailVerification: true, email: pendingEmail });
     }
   }, [isEmailVerificationPending, pendingEmail, navigation]);
 
-  const handleRegister = () => {
+  const handleRegister = async () => {
     if (!agree) {
       setErrors({ agree: 'You must agree to the Terms & Conditions' });
       return;
@@ -50,8 +86,9 @@ export const RegisterScreen = ({ navigation }) => {
       confirm: validateConfirmPassword(password, confirm),
     };
     if (Object.values(errs).some(Boolean)) { setErrors(errs); return; }
+    if (!(await verifyReferralCode())) return;
     setErrors({});
-    dispatch(register({ name, email, password, password_confirmation: confirm }));
+    dispatch(register({ name, email, password, password_confirmation: confirm, referral_code: normalizeReferralCode(referralCode) || undefined }));
   };
 
   const handleGoogleLogin = async () => {
@@ -64,7 +101,8 @@ export const RegisterScreen = ({ navigation }) => {
         throw new Error('Google did not return a valid identity token.');
       }
 
-      dispatch(googleLogin({ id_token: idToken }));
+      if (!(await verifyReferralCode())) return;
+      dispatch(googleLogin({ id_token: idToken, referral_code: normalizeReferralCode(referralCode) || undefined }));
     } catch (err) {
       if (err?.code !== '-5' && err?.code !== 'SIGN_IN_CANCELLED' && err?.code !== '12501') {
         const errorMsg = err?.message || 'Unable to sign in with Google. Please try again.';
@@ -132,6 +170,16 @@ export const RegisterScreen = ({ navigation }) => {
                 error={errors.password} 
                 icon="lock-outline" 
               />
+              <Input
+                label="Referral Code (Optional)"
+                value={referralCode}
+                onChangeText={(value) => !referralLocked && setReferralCode(normalizeReferralCode(value))}
+                onBlur={() => verifyReferralCode()}
+                editable={!referralLocked}
+                error={errors.referralCode}
+                icon="account-group-outline"
+              />
+              {referralManager ? <Text style={styles.referralManager}>Referred by: {referralManager} · Assignment will be locked</Text> : null}
               <Input 
                 label="Confirm Password" 
                 value={confirm} 
@@ -182,6 +230,7 @@ export const RegisterScreen = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   background: { flex: 1, width: '100%', height: '100%' },
+  referralManager: { color: COLORS.primary, fontSize: 12, fontWeight: '700', marginTop: -10, marginBottom: 16 },
   container: { flex: 1 },
   topNav: { flexDirection: 'row', alignItems: 'center', paddingTop: 50, paddingHorizontal: SPACING.screen, zIndex: 10 },
   backBtn: { padding: 4, position: 'absolute', left: SPACING.screen, top: 50, zIndex: 20 },

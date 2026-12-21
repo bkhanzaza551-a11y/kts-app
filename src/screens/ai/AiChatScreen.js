@@ -1,3 +1,5 @@
+import { TourTarget } from '../../components/common/InteractiveTourGuide';
+import { getAiErrorMessage } from '../../utils/aiErrors';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
@@ -9,12 +11,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   Animated,
-  Easing,
+  Keyboard,
   Alert,
-} from 'react-native';
+} from '../../theme/native';
 import { useDispatch, useSelector } from 'react-redux';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { useContentInsets } from '../../hooks/useContentInsets';
+import Icon from '../../theme/Icon';
 import { sendMessage, clearChatMessages, loadChatHistory, reportMessage } from '../../store/aiChatSlice';
 import { createSupportTicket } from '../../store/supportChatSlice';
 import { triggerHaptic } from '../../utils/haptics';
@@ -22,11 +24,11 @@ import { triggerHaptic } from '../../utils/haptics';
 const COLORS = {
   bg: '#080A0C',
   card: '#101317',
-  gold: '#FFD700',
+  gold: '#D8B459',
   text: '#FFFFFF',
   muted: '#8A939E',
   border: '#1A1E24',
-  userBg: '#FFD700',
+  userBg: '#302D23',
   aiBg: '#13171B',
   glow: 'rgba(255, 215, 0, 0.12)',
 };
@@ -95,17 +97,21 @@ const cleanMobileMessageText = (rawText) => {
 };
 
 export default function AiChatScreen({ navigation }) {
-  const insets = useSafeAreaInsets();
+  const insets = useContentInsets();
   const [input, setInput] = useState('');
   const [isFocused, setIsFocused] = useState(false);
   const flatListRef = useRef(null);
   const dispatch = useDispatch();
 
-  const { messages, loading, error, needs_human_support } = useSelector((s) => s.aiChat);
+  const { messages, loading, error } = useSelector((s) => s.aiChat);
   const { token, isLoggedIn } = useSelector((s) => s.auth);
 
-  // Pulse Animation for AI Core
-  const pulseScale = useRef(new Animated.Value(1)).current;
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
 
   useEffect(() => {
     if (isLoggedIn && token) {
@@ -118,27 +124,6 @@ export default function AiChatScreen({ navigation }) {
       setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 120);
     }
   }, [messages.length, loading]);
-
-  useEffect(() => {
-    const pulseLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseScale, {
-          toValue: 1.08,
-          duration: 1600,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseScale, {
-          toValue: 1.0,
-          duration: 1600,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    pulseLoop.start();
-    return () => pulseLoop.stop();
-  }, [pulseScale]);
 
   const handleSend = (textMsg) => {
     const messageText = typeof textMsg === 'string' ? textMsg : input;
@@ -230,29 +215,29 @@ export default function AiChatScreen({ navigation }) {
 
   const quickPrompts = [
     {
-      title: 'Analyze Gold (XAUUSD) Trend',
-      subtitle: 'SMC zones, trend bias & key breakout levels',
+      title: 'Gold analysis',
+      subtitle: 'XAUUSD trends & key levels',
       query: 'Analyze XAUUSD market trend and technical outlook',
       icon: 'chart-timeline-variant-shimmer',
-      color: '#FFD700',
+      color: '#D8B459',
     },
     {
-      title: 'How does KTS10 Bot trade Gold?',
-      subtitle: 'Automated MT5 strategy & 1% profit target',
+      title: 'Understand the bot',
+      subtitle: 'How KTS automation works',
       query: 'How does KTS10 Bot work and what are its key features?',
       icon: 'robot',
       color: '#00E5FF',
     },
     {
-      title: 'Major Forex Market Outlook',
-      subtitle: 'EURUSD, GBPUSD & DXY momentum',
+      title: 'Forex outlook',
+      subtitle: 'EURUSD & GBPUSD concepts',
       query: 'Provide technical market analysis for EURUSD and GBPUSD',
       icon: 'currency-usd',
       color: '#00E676',
     },
     {
-      title: 'KTS Risk Management Formula',
-      subtitle: 'Configured 5% loss limit & capital safety',
+      title: 'Risk management',
+      subtitle: 'Position sizing & loss limits',
       query: 'Explain KTS Risk Management and 5% loss control rules',
       icon: 'shield-check',
       color: '#FF9100',
@@ -261,23 +246,13 @@ export default function AiChatScreen({ navigation }) {
 
   const renderEmptyState = () => (
     <View style={styles.emptyContainer}>
-      {/* Centered Glowing AI Avatar */}
-      <View style={styles.orbWrapper}>
-        <Animated.View style={[styles.orbGlow, { transform: [{ scale: pulseScale }] }]} />
-        <View style={styles.orbCore}>
-          <Icon name="robot" size={38} color="#FFD700" />
-        </View>
+      <View style={styles.welcomeTopRow}>
+        <View style={styles.orbCore}><Icon name="robot-outline" size={25} color={COLORS.gold} /></View>
+        <Text style={styles.aiTagText}>KTS MARKETS / ASSISTANT</Text>
       </View>
-
-      <View style={styles.aiTagBadge}>
-        <Icon name="sparkles" size={12} color="#FFD700" />
-        <Text style={styles.aiTagText}>KTS INTELLIGENCE AI</Text>
-      </View>
-
-      <Text style={styles.emptyTitle}>How can KTS Bot assist you?</Text>
-      <Text style={styles.emptyText}>
-        Equipped with real-time market knowledge, Smart Money Concepts (SMC), and KTS10 Bot trading intelligence.
-      </Text>
+      <Text style={styles.emptyTitle}>Your trading questions,{'\n'}a clearer perspective.</Text>
+      <Text style={styles.emptyText}>Explore market concepts, understand your bot and build your trading knowledge.</Text>
+      <Text style={styles.suggestionsLabel}>START A CONVERSATION</Text>
 
       {/* Suggestion Cards */}
       <View style={styles.chipsContainer}>
@@ -288,14 +263,14 @@ export default function AiChatScreen({ navigation }) {
             onPress={() => handleSend(item.query)}
             activeOpacity={0.75}
           >
-            <View style={[styles.chipIconBox, { borderColor: `${item.color}30` }]}>
-              <Icon name={item.icon} size={20} color={item.color} />
+            <View style={styles.chipIconBox}>
+              <Icon name={item.icon} size={19} color={COLORS.gold} />
             </View>
             <View style={styles.chipContent}>
               <Text style={styles.chipTitle}>{item.title}</Text>
               <Text style={styles.chipSubtitle}>{item.subtitle}</Text>
             </View>
-            <Icon name="arrow-top-right" size={18} color="#475569" />
+            <Icon name="arrow-top-right" size={15} color="#7D8892" style={styles.promptArrow} />
           </TouchableOpacity>
         ))}
       </View>
@@ -322,7 +297,7 @@ export default function AiChatScreen({ navigation }) {
             <Icon name="robot-outline" size={18} color="#FFD700" />
           </View>
           <View>
-            <Text style={styles.headerTitle}>KTS Bot</Text>
+            <Text style={styles.headerTitle}>KTS Assistant</Text>
             <View style={styles.statusRow}>
               <View style={styles.statusDot} />
               <Text style={styles.statusText}>AI Trading Assistant</Text>
@@ -359,7 +334,7 @@ export default function AiChatScreen({ navigation }) {
           keyExtractor={(_, i) => i.toString()}
           contentContainerStyle={[
             styles.messageList,
-            messages.length === 0 && { flexGrow: 1, justifyContent: 'center' },
+            messages.length === 0 && { flexGrow: 1 },
           ]}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={!loading ? renderEmptyState : null}
@@ -368,20 +343,20 @@ export default function AiChatScreen({ navigation }) {
       </View>
 
       {/* Input Area */}
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      {error ? <Text style={styles.errorText}>{getAiErrorMessage({ message: error })}</Text> : null}
 
       <View
         style={[
           styles.inputContainer,
-          { paddingBottom: insets.bottom > 0 ? insets.bottom : 12 },
+          { paddingBottom: keyboardVisible ? 12 : insets.bottom + 102 },
         ]}
       >
-        <View style={[styles.inputWrapper, isFocused && styles.inputFocused]}>
+        <TourTarget id="ai-composer" style={[styles.inputWrapper, isFocused && styles.inputFocused]}>
           <TextInput
             style={styles.input}
             value={input}
             onChangeText={setInput}
-            placeholder="Ask KTS Bot anything..."
+            placeholder="Ask KTS Assistant…"
             placeholderTextColor="#64748B"
             multiline
             maxLength={1000}
@@ -400,13 +375,13 @@ export default function AiChatScreen({ navigation }) {
           >
             <Icon name="arrow-up" size={18} color="#000" />
           </TouchableOpacity>
-        </View>
+        </TourTarget>
       </View>
     </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#000000',
@@ -515,7 +490,7 @@ const styles = StyleSheet.create({
     borderColor: '#2A2E35',
   },
   userBubble: {
-    backgroundColor: '#FFD700',
+    backgroundColor: '#D8B459',
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     borderBottomLeftRadius: 16,
@@ -570,7 +545,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#FFD700',
+    backgroundColor: '#D8B459',
     marginRight: 5,
   },
 
@@ -620,7 +595,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   aiTagText: {
-    color: '#FFD700',
+    color: '#D8B459',
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.8,
@@ -716,7 +691,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#FFD700',
+    backgroundColor: '#D8B459',
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 8,
@@ -737,7 +712,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFD700',
+    backgroundColor: '#D8B459',
     borderRadius: 20,
     paddingVertical: 10,
     paddingHorizontal: 16,
@@ -751,3 +726,41 @@ const styles = StyleSheet.create({
   },
 });
 
+
+const styles = StyleSheet.create({
+  ...baseStyles,
+  container: { flex: 1, backgroundColor: '#0B0D10' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 13, paddingVertical: 12, backgroundColor: '#111519', borderBottomWidth: 1, borderColor: '#272E34' },
+  headerTitle: { color: '#F0F2F4', fontSize: 15, fontWeight: '600' },
+  aiBadge: { width: 34, height: 34, borderRadius: 10, backgroundColor: '#2D291F', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  statusDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#D8B459', marginRight: 5 },
+  statusText: { color: '#89959F', fontSize: 9 },
+  disclaimerBar: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 18, paddingVertical: 8, backgroundColor: '#151716' },
+  disclaimerText: { color: '#84909A', fontSize: 9, flex: 1, lineHeight: 13 },
+  messageList: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 16 },
+  emptyContainer: { paddingTop: 20, paddingBottom: 20 },
+  welcomeTopRow: { flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 24 },
+  orbCore: { width: 47, height: 47, borderRadius: 14, backgroundColor: '#2A271F', alignItems: 'center', justifyContent: 'center' },
+  aiTagText: { color: '#D8B459', fontSize: 9, fontWeight: '500', letterSpacing: 1.1 },
+  emptyTitle: { color: '#F0F2F4', fontSize: 27, lineHeight: 34, fontWeight: '500', letterSpacing: -0.7, marginBottom: 12 },
+  emptyText: { color: '#8B98A2', fontSize: 12, lineHeight: 20, marginBottom: 28 },
+  suggestionsLabel: { color: '#74818B', fontSize: 9, fontWeight: '500', letterSpacing: 1.1, marginBottom: 12 },
+  chipsContainer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 },
+  chip: { width: '48%', minHeight: 128, padding: 13, borderRadius: 14, backgroundColor: '#171C21', borderWidth: 1, borderColor: '#2A323A', justifyContent: 'space-between' },
+  chipIconBox: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#28271F', marginBottom: 13 },
+  chipContent: { flex: 1 },
+  chipTitle: { color: '#E5EAEF', fontSize: 12, fontWeight: '600', marginBottom: 5 },
+  chipSubtitle: { color: '#85929D', fontSize: 10, lineHeight: 15 },
+  promptArrow: { position: 'absolute', top: 17, right: 13 },
+  bubble: { maxWidth: '85%', paddingHorizontal: 13, paddingVertical: 11 },
+  userBubble: { backgroundColor: '#302D23', borderRadius: 14, borderBottomRightRadius: 4, borderWidth: 1, borderColor: '#494230' },
+  userText: { color: '#EFE7D4', fontWeight: '400' },
+  aiBubble: { backgroundColor: '#171D22', borderRadius: 14, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: '#29323A' },
+  bubbleText: { fontSize: 13, lineHeight: 21 },
+  inputContainer: { backgroundColor: '#111519', paddingHorizontal: 16, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#293139' },
+  inputWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1B2127', borderRadius: 13, borderWidth: 1, borderColor: '#303940', paddingLeft: 13, paddingRight: 6, paddingVertical: 5 },
+  inputFocused: { borderColor: '#857143' },
+  input: { flex: 1, color: '#F0F2F4', fontSize: 13, minHeight: 34, maxHeight: 100, paddingVertical: 6 },
+  sendBtn: { width: 33, height: 33, borderRadius: 10, backgroundColor: '#D8B459', alignItems: 'center', justifyContent: 'center', marginLeft: 7 },
+  sendBtnDisabled: { backgroundColor: '#39434B', opacity: 0.6 },
+});

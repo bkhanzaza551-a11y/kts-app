@@ -1,8 +1,9 @@
+import { NoticeState } from '../../components/common/NoticeState';
 import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, KeyboardAvoidingView, Platform, TouchableOpacity, Linking, Alert, NativeModules, PermissionsAndroid } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, KeyboardAvoidingView, Platform, TouchableOpacity, Alert, NativeModules, PermissionsAndroid } from '../../theme/native';
 import { useDispatch, useSelector } from 'react-redux';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { COLORS } from '../../theme/colors';
+import Icon from '../../theme/Icon';
+import { COLORS } from '../../theme/darkTheme';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { SPACING, RADIUS } from '../../theme/spacing';
 import { Card } from '../../components/common/Card';
@@ -13,12 +14,14 @@ import { botApi } from '../../api/bots';
 import { formatWinRate } from '../../utils/formatters';
 import { useCurrency } from '../../context/CurrencyContext';
 import { RiskDisclaimer } from '../../components/common/RiskDisclaimer';
+import { requestReviewPrompt } from '../../services/reviewPrompt';
 
 export const BotDetailScreen = ({ navigation }) => {
   const dispatch = useDispatch();
   const { bot, isLoading, error } = useSelector(s => s.bots);
   const { formatAmount } = useCurrency();
   const [budget, setBudget] = useState('');
+  const [downloadReceipt, setDownloadReceipt] = useState(null);
 
   useEffect(() => {
     dispatch(fetchBot());
@@ -33,20 +36,6 @@ export const BotDetailScreen = ({ navigation }) => {
     if (userBudget <= 0) return 0;
     return ((userBudget / baseBalance) * baseLotSize).toFixed(2);
   }, [budget, bot]);
-
-  const handleBuyWhatsApp = () => {
-    const clean = (bot?.whatsapp_number || '').replace(/[^0-9]/g, '');
-    if (!clean) {
-      Alert.alert('Contact unavailable', 'The bot contact number is not configured yet. Please use Support & Help.');
-      return;
-    }
-    const message = encodeURIComponent(
-      `Hi! I want to buy the KTS Trading Bot (${bot?.name || 'KTS10 Pips Bot'}). Please share the pricing and payment details. Thank you.`
-    );
-    Linking.openURL(`https://wa.me/${clean}?text=${message}`).catch(() =>
-      Alert.alert('Unable to open contact', 'Please try again or use Support & Help.')
-    );
-  };
 
   const handleDemoRequest = () => {
     navigation.navigate('Demo');
@@ -81,18 +70,35 @@ export const BotDetailScreen = ({ navigation }) => {
             return;
           }
         }
-        await NativeModules.BotDownload.enqueue(url, botFile?.file_name || 'KTS_Bot.ex5');
-        Alert.alert('Download started', 'The bot file is downloading to your Downloads folder.');
+        const receipt = await NativeModules.BotDownload.enqueue(url, botFile?.file_name || 'KTS_Bot.ex5');
+        setDownloadReceipt(receipt);
+        Alert.alert(
+          'Download started',
+          'The bot file is downloading directly to your Downloads folder. After it completes, use Share Bot File to email it.',
+          [{ text: 'OK', onPress: () => requestReviewPrompt('bot_download') }],
+        );
       } else {
-        await Linking.openURL(url);
+        throw new Error('Direct bot file download is currently available on Android.');
       }
     } catch (err) {
       Alert.alert('Download Error', err.message || 'Unable to download file.');
     }
   };
 
+  const handleShareBotFile = async () => {
+    if (!downloadReceipt?.downloadId || !NativeModules.BotDownload?.share) {
+      Alert.alert('Download required', 'Download the bot file first, then share it by email or another app.');
+      return;
+    }
+    try {
+      await NativeModules.BotDownload.share(downloadReceipt.downloadId);
+    } catch (error) {
+      Alert.alert('Unable to share', error.message || 'Wait for the download to complete and try again.');
+    }
+  };
+
   if (isLoading) return <View style={styles.container}><Text style={styles.loading}>Loading...</Text></View>;
-  if (error) return <View style={styles.container}><Text style={[styles.loading, { color: COLORS.red }]}>{error}</Text></View>;
+  if (error) return <ScrollView style={styles.container} contentContainerStyle={styles.content}><NoticeState title="Bot details unavailable" message={error} actionLabel="Try again" onAction={() => dispatch(fetchBot())} /></ScrollView>;
   if (!bot) return <View style={styles.container}><Text style={styles.loading}>Bot not found</Text></View>;
 
   const isActive = bot.status?.toLowerCase() === 'active';
@@ -145,11 +151,17 @@ export const BotDetailScreen = ({ navigation }) => {
                     Your account has been approved by admin. You can download the trading bot software file directly to your device.
                   </Text>
                   <TouchableOpacity style={styles.downloadBtn} onPress={handleDownloadBotFile}>
-                    <Icon name="download" size={20} color="#0B0E11" />
+                    <Icon name="download" size={20} color="#0B0D10" />
                     <Text style={styles.downloadBtnText}>
                       Download Bot File ({botFile.file_type || 'EXE / EX5'})
                     </Text>
                   </TouchableOpacity>
+                  {downloadReceipt && (
+                    <TouchableOpacity style={styles.shareBotBtn} onPress={handleShareBotFile}>
+                      <Icon name="share-variant-outline" size={19} color={COLORS.gold} />
+                      <Text style={styles.shareBotBtnText}>Share Bot File by Email</Text>
+                    </TouchableOpacity>
+                  )}
                 </>
               ) : (
                 <>
@@ -172,14 +184,14 @@ export const BotDetailScreen = ({ navigation }) => {
           ) : (
             <View style={styles.fileBody}>
               <Text style={styles.noFileText}>
-                The official bot software file will be uploaded soon by Superadmin. You will be able to download it once available.
+                The bot file is not available yet. Check again later.
               </Text>
             </View>
           )}
         </Card>
 
         <Card style={styles.estCard}>
-          <Text style={styles.estTitle}>Profit Estimation</Text>
+          <Text style={styles.estTitle}>Strategy settings</Text>
           <View style={styles.estRow}><Text style={styles.estLabel}>On {formatAmount(baseBalance)} balance</Text><Text style={styles.estValue}>Lot Size: {baseLotSize}</Text></View>
           <View style={styles.estRow}><Text style={styles.estLabel}>Take Profit</Text><Text style={styles.estValue}>{bot.take_profit_pips || 10} pips</Text></View>
           <View style={[styles.estRow, { borderBottomWidth: 0 }]}><Text style={styles.estLabel}>Stop Loss</Text><Text style={styles.estValue}>{bot.stop_loss_pips || 5} pips</Text></View>
@@ -218,14 +230,11 @@ export const BotDetailScreen = ({ navigation }) => {
           <Button title="Trade History" variant="outline" onPress={() => navigation.navigate('BotTrades')} />
         </View>
 
-        <TouchableOpacity style={styles.buyBtn} onPress={handleBuyWhatsApp}>
-          <Icon name="whatsapp" size={22} color="#0B0E11" />
-          <Text style={styles.buyBtnText}>Buy This Bot</Text>
-        </TouchableOpacity>
-
         <TouchableOpacity style={styles.demoBtn} onPress={handleDemoRequest}>
-          <Icon name="monitor-dashboard" size={20} color={COLORS.gold} />
-          <Text style={styles.demoBtnText}>Try Demo Account</Text>
+          <Icon name="shield-account-outline" size={20} color={COLORS.gold} />
+          <Text style={styles.demoBtnText}>
+            {fileAccess?.status === 'pending' ? 'View Account Approval Status' : 'Submit / Verify Exness Account'}
+          </Text>
         </TouchableOpacity>
 
         <RiskDisclaimer style={{ marginTop: 20 }} />
@@ -236,56 +245,277 @@ export const BotDetailScreen = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.black },
-  content: { padding: SPACING.screen, paddingBottom: 40 },
+  content: {
+    padding: 20,
+    paddingBottom: 132,
+  },
   loading: { color: COLORS.white, textAlign: 'center', marginTop: 100 },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACING.xl },
-  name: { ...TYPOGRAPHY.h1, color: COLORS.white },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: SPACING.xl,
+    gap: 12,
+  },
+  name: {
+    ...TYPOGRAPHY.h1,
+    color: '#F0F2F4',
+    flexShrink: 1,
+    fontSize: 22,
+    lineHeight: 29,
+    fontWeight: '600',
+    letterSpacing: -0.4,
+  },
   mode: { ...TYPOGRAPHY.body3, color: COLORS.gold, marginTop: 4 },
 
-  fileCard: { marginBottom: SPACING.lg, backgroundColor: '#13181E', borderWidth: 1, borderColor: '#222B35' },
+  fileCard: {
+    marginBottom: SPACING.lg,
+    borderColor: '#283038',
+    backgroundColor: '#14191E',
+    borderWidth: 0,
+    borderRadius: 14,
+    shadowOpacity: 0,
+    elevation: 0,
+    padding: 18,
+  },
   fileHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  fileIconWrapper: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,215,0,0.1)', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,215,0,0.2)' },
-  fileTitle: { fontSize: 16, fontWeight: '700', color: COLORS.white },
-  fileSubtitle: { fontSize: 13, color: COLORS.grey, marginTop: 2 },
-  accessBadgeApproved: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,192,135,0.15)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(0,192,135,0.3)' },
-  accessBadgeApprovedText: { fontSize: 11, fontWeight: '800', color: '#00C087', letterSpacing: 0.5 },
-  accessBadgeLocked: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,152,0,0.15)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255,152,0,0.3)' },
-  accessBadgeLockedText: { fontSize: 11, fontWeight: '800', color: '#FF9800', letterSpacing: 0.5 },
+  fileIconWrapper: {
+    backgroundColor: 'rgba(216,180,89,0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderColor: 'rgba(216,180,89,0.2)',
+    borderWidth: 0,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+  },
+  fileTitle: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  fileSubtitle: {
+    color: COLORS.grey,
+    marginTop: 2,
+    fontSize: 11,
+    lineHeight: 18,
+  },
+  accessBadgeApproved: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(0,192,135,0.15)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(0,192,135,0.3)',
+  },
+  accessBadgeApprovedText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#00C087',
+    letterSpacing: 0.5,
+  },
+  accessBadgeLocked: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,152,0,0.15)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,152,0,0.3)',
+  },
+  accessBadgeLockedText: { fontSize: 11, fontWeight: '600', color: '#FF9800', letterSpacing: 0.5 },
   fileBody: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#1F2730' },
-  fileDescText: { fontSize: 13, color: '#A0AEC0', lineHeight: 19, marginBottom: 12 },
-  downloadBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.gold, borderRadius: 12, paddingVertical: 14, gap: 8, elevation: 3, shadowColor: COLORS.gold, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 4 },
-  downloadBtnText: { fontSize: 15, color: '#0B0E11', fontWeight: '800', letterSpacing: 0.3 },
-  lockedNoticeBox: { flexDirection: 'row', alignItems: 'flex-start', backgroundColor: 'rgba(255,179,0,0.08)', borderRadius: 10, padding: 12, gap: 10, borderWidth: 1, borderColor: 'rgba(255,179,0,0.2)', marginBottom: 12 },
+  fileDescText: {
+    color: '#A0AEC0',
+    marginBottom: 12,
+    fontSize: 12,
+    lineHeight: 21,
+  },
+  downloadBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.gold,
+    borderRadius: 12,
+    paddingVertical: 14,
+    gap: 8,
+    shadowColor: COLORS.gold,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  downloadBtnText: {
+    color: '#0B0D10',
+    letterSpacing: 0,
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  shareBotBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#15191D',
+    borderRadius: 12,
+    paddingVertical: 13,
+    marginTop: 10,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(216,180,89,0.4)',
+  },
+  shareBotBtnText: { fontSize: 14, color: COLORS.gold, fontWeight: '600' },
+  lockedNoticeBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: 'rgba(255,179,0,0.08)',
+    borderRadius: 10,
+    padding: 12,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255,179,0,0.2)',
+    marginBottom: 12,
+  },
   lockedNoticeText: { flex: 1, fontSize: 13, color: '#E2E8F0', lineHeight: 18 },
-  unlockBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1C232B', borderRadius: 12, paddingVertical: 13, gap: 8, borderWidth: 1, borderColor: 'rgba(255,215,0,0.4)' },
+  unlockBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#1C232B',
+    borderRadius: 12,
+    paddingVertical: 13,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(216,180,89,0.4)',
+  },
   unlockBtnText: { fontSize: 14, color: COLORS.gold, fontWeight: '700' },
-  noFileText: { fontSize: 13, color: '#718096', fontStyle: 'italic', textAlign: 'center', paddingVertical: 6 },
+  noFileText: {
+    fontSize: 13,
+    color: '#718096',
+    fontStyle: 'italic',
+    textAlign: 'center',
+    paddingVertical: 6,
+  },
 
-  estCard: { marginBottom: SPACING.lg },
-  estTitle: { fontSize: 16, color: COLORS.white, fontWeight: '700', marginBottom: 12 },
-  estRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: COLORS.darkBorder },
+  estCard: {
+    marginBottom: SPACING.lg,
+    borderColor: '#283038',
+    backgroundColor: '#14191E',
+    borderWidth: 0,
+    borderRadius: 14,
+    shadowOpacity: 0,
+    elevation: 0,
+    padding: 18,
+  },
+  estTitle: {
+    color: COLORS.white,
+    marginBottom: 12,
+    fontSize: 15,
+    fontWeight: '500',
+  },
+  estRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.darkBorder,
+  },
   estLabel: { fontSize: 14, color: COLORS.grey },
   estValue: { fontSize: 14, color: COLORS.gold, fontWeight: '600' },
-  budgetCard: { marginBottom: SPACING.lg },
+  budgetCard: {
+    marginBottom: SPACING.lg,
+    borderColor: '#283038',
+    backgroundColor: '#14191E',
+    borderWidth: 0,
+    borderRadius: 14,
+    shadowOpacity: 0,
+    elevation: 0,
+    padding: 18,
+  },
   budgetTitle: { fontSize: 16, color: COLORS.white, fontWeight: '700', marginBottom: 12 },
-  inputWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1A2026', borderRadius: 12, borderWidth: 1, borderColor: '#2A2A2A', paddingHorizontal: 14 },
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 12,
+    borderColor: '#2A2A2A',
+    paddingHorizontal: 14,
+    backgroundColor: '#0F1419',
+    borderWidth: 0,
+  },
   input: { flex: 1, height: 48, color: COLORS.white, fontSize: 18, fontWeight: '700' },
   inputSuffix: { fontSize: 14, color: COLORS.grey, fontWeight: '600' },
-  resultBox: { marginTop: 12, backgroundColor: 'rgba(255,215,0,0.05)', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: 'rgba(255,215,0,0.15)', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  resultBox: {
+    marginTop: 12,
+    borderRadius: 12,
+    padding: 12,
+    borderColor: 'rgba(216,180,89,0.15)',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#1B2127',
+    borderWidth: 0,
+  },
   resultLabel: { fontSize: 14, color: COLORS.grey },
-  resultValue: { fontSize: 20, color: COLORS.gold, fontWeight: '800' },
-  card: { marginBottom: SPACING.lg },
-  cardTitle: { ...TYPOGRAPHY.h4, color: COLORS.white, marginBottom: SPACING.md },
+  resultValue: { fontSize: 20, color: COLORS.gold, fontWeight: '600' },
+  card: {
+    marginBottom: SPACING.lg,
+    borderColor: '#283038',
+    backgroundColor: '#14191E',
+    borderWidth: 0,
+    borderRadius: 14,
+    shadowOpacity: 0,
+    elevation: 0,
+    padding: 18,
+  },
+  cardTitle: {
+    ...TYPOGRAPHY.h4,
+    color: COLORS.white,
+    marginBottom: SPACING.md,
+    fontSize: 15,
+    fontWeight: '500',
+  },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   stat: { width: '50%', paddingVertical: 8 },
-  statLabel: { ...TYPOGRAPHY.caption, color: COLORS.grey },
-  statValue: { ...TYPOGRAPHY.body1, color: COLORS.white, fontWeight: '600', marginTop: 4 },
+  statLabel: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.grey,
+    fontSize: 10,
+  },
+  statValue: {
+    ...TYPOGRAPHY.body1,
+    color: COLORS.white,
+    marginTop: 4,
+    fontSize: 20,
+    fontWeight: '400',
+  },
   actions: { gap: SPACING.md, marginTop: SPACING.lg },
-  errorCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,68,68,0.1)', borderRadius: 12, padding: 12, marginTop: SPACING.lg, gap: 8, borderWidth: 1, borderColor: 'rgba(255,68,68,0.2)' },
+  errorCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,68,68,0.1)',
+    borderRadius: 12,
+    padding: 12,
+    marginTop: SPACING.lg,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,68,68,0.2)',
+  },
   errorText: { flex: 1, fontSize: 13, color: COLORS.red, lineHeight: 18 },
-  buyBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.gold, borderRadius: 12, paddingVertical: 16, marginTop: SPACING.lg, gap: 10, elevation: 4, shadowColor: COLORS.gold, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 4 },
-  buyBtnText: { fontSize: 16, color: '#0B0E11', fontWeight: '800', letterSpacing: 0.5 },
-  demoBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#12161A', borderRadius: 12, paddingVertical: 15, marginTop: 12, gap: 10, borderWidth: 1, borderColor: 'rgba(255,215,0,0.4)' },
-  demoBtnText: { fontSize: 15, color: COLORS.gold, fontWeight: '700' },
+  demoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#15191D',
+    borderRadius: 12,
+    paddingVertical: 15,
+    marginTop: SPACING.lg,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(216,180,89,0.4)',
+  },
+  demoBtnText: { color: COLORS.gold, fontSize: 13, fontWeight: '600' },
 });
-

@@ -1,11 +1,13 @@
+import { useAppTheme } from '../../context/ThemeContext';
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Share } from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Share } from '../../theme/native';
+import Icon from '../../theme/Icon';
+import { useContentInsets } from '../../hooks/useContentInsets';
+import { WebView } from '../../theme/WebView';
 
 export const MarketDetailScreen = ({ route, navigation }) => {
-  const insets = useSafeAreaInsets();
+  const insets = useContentInsets();
+  const { mode: colorMode } = useAppTheme();
   const { symbol, pair, price, change, bid, ask, updatedAt } = route.params || {};
   
   const [marketData, setMarketData] = useState(
@@ -79,7 +81,7 @@ export const MarketDetailScreen = ({ route, navigation }) => {
   const changeNumber = Number(marketData?.priceChangePercent);
   const currentChange = Number.isFinite(changeNumber) ? changeNumber.toFixed(2) : '—';
   const movement = changeNumber > 0 ? 'up' : changeNumber < 0 ? 'down' : 'flat';
-  const color = movement === 'up' ? '#00C853' : movement === 'down' ? '#FF4444' : '#94A3B8';
+  const color = movement === 'up' ? '#00C853' : movement === 'down' ? '#FF4444' : '#87939D';
   const closeTime = Number(marketData?.closeTime);
   const isStale = !Number.isFinite(closeTime) || Math.abs(Date.now() - closeTime) > 5 * 60 * 1000 || Boolean(tickerError);
 
@@ -104,7 +106,7 @@ export const MarketDetailScreen = ({ route, navigation }) => {
     <head>
       <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
       <style>
-        body,html{margin:0;padding:0;height:100%;background-color:#0B0E11;}
+        body,html{margin:0;padding:0;height:100%;background-color:${colorMode === 'light' ? '#F7F8FA' : '#0B0E11'};}
         .tradingview-widget-container{height:100%;width:100%;}
       </style>
     </head>
@@ -118,12 +120,12 @@ export const MarketDetailScreen = ({ route, navigation }) => {
             "symbol": "BINANCE:${symbol || 'BTCUSDT'}",
             "interval": "${tf}",
             "timezone": "Etc/UTC",
-            "theme": "dark",
+            "theme": "${colorMode}",
             "style": "1",
             "locale": "en",
             "enable_publishing": false,
-            "backgroundColor": "#0B0E11",
-            "gridColor": "#161A1F",
+            "backgroundColor": "${colorMode === 'light' ? '#FFFFFF' : '#0B0D10'}",
+            "gridColor": "${colorMode === 'light' ? '#EDF0F3' : '#161A1F'}",
             "hide_top_toolbar": true,
             "hide_legend": true,
             "save_image": false,
@@ -217,11 +219,11 @@ export const MarketDetailScreen = ({ route, navigation }) => {
       <View style={styles.chartWrapper}>
         {isChartLoading && (
           <View style={styles.loader}>
-            <ActivityIndicator size="large" color="#FFD700" />
+            <ActivityIndicator size="large" color="#D8B459" />
           </View>
         )}
         <WebView 
-          key={tf} // Force remount on TF change to update HTML
+          key={colorMode + tf} // Force remount on TF change to update HTML
           source={{ html: tradingViewHtml }} 
           style={styles.webView}
           scrollEnabled={false}
@@ -232,9 +234,9 @@ export const MarketDetailScreen = ({ route, navigation }) => {
       </View>
 
       {/* Bottom Features (Optional for Signals App) */}
-      <View style={[styles.footer, { paddingBottom: insets.bottom > 0 ? insets.bottom : 20 }]}>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + 105 }]}>
         <TouchableOpacity style={styles.actionBtn} onPress={handleShare}>
-           <Icon name="share-variant-outline" size={20} color="#FFD700" />
+           <Icon name="share-variant-outline" size={20} color="#D8B459" />
            <Text style={styles.actionText}>Share Quote</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.actionBtn} onPress={() => openMainTab('Bots')}>
@@ -252,52 +254,113 @@ export const MarketDetailScreen = ({ route, navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B0E11' },
-  
+  container: { flex: 1, backgroundColor: '#0B0D10' },
+
   // Header
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 10, height: 50 },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    height: 50,
+  },
   headerLeft: { flexDirection: 'row', alignItems: 'center' },
   headerRight: { flexDirection: 'row', alignItems: 'center' },
   iconBtn: { padding: 8 },
-  headerTitle: { fontSize: 18, color: '#FFF', fontWeight: 'bold', marginLeft: 10 },
-  tagBadge: { backgroundColor: '#1E2329', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, marginLeft: 8 },
+  headerTitle: {
+    marginLeft: 10,
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#F0F2F4',
+    letterSpacing: 0,
+  },
+  tagBadge: {
+    backgroundColor: '#283038',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    marginLeft: 8,
+  },
   tagText: { color: '#A0A0A0', fontSize: 10, fontWeight: '600' },
-  feedStatus: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginBottom: 4, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: 'rgba(0,200,83,0.1)', gap: 7 },
+  feedStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 16,
+    marginBottom: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+    gap: 7,
+    backgroundColor: '#14251F',
+  },
   feedStatusStale: { backgroundColor: 'rgba(255,167,38,0.12)' },
   feedDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#00C853' },
   feedDotStale: { backgroundColor: '#FFA726' },
   feedStatusText: { color: '#69F0AE', fontSize: 11, flex: 1 },
   feedStatusTextStale: { color: '#FFCC80' },
-  retryText: { color: '#FFD700', fontSize: 11, fontWeight: '800' },
-  
+  retryText: { color: '#D8B459', fontSize: 11, fontWeight: '600' },
+
   // Ticker Stats
-  statsContainer: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12 },
+  statsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 20,
+  },
   priceLeft: { justifyContent: 'center' },
-  mainPrice: { fontSize: 34, fontWeight: '800' },
+  mainPrice: { fontSize: 32, fontWeight: '500' },
   fiatRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4, gap: 8 },
   fiatPrice: { fontSize: 13, color: '#888', fontWeight: '500' },
   changePercent: { fontSize: 13, fontWeight: '700' },
-  
+
   statsRight: { justifyContent: 'space-between', paddingVertical: 4 },
   statRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 15, marginBottom: 4 },
   statLabel: { fontSize: 11, color: '#888', fontWeight: '500' },
   statValue: { fontSize: 11, color: '#FFF', fontWeight: '600' },
 
   // Timeframes
-  timeframeRow: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#161A1F', paddingHorizontal: 10, height: 40 },
-  tfBtn: { paddingHorizontal: 12, height: '100%', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  tfBtnActive: { borderBottomColor: '#FFD700' },
-  tfText: { color: '#888', fontSize: 13, fontWeight: '600' },
+  timeframeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    paddingHorizontal: 10,
+    borderColor: '#283038',
+    height: 44,
+  },
+  tfBtn: {
+    paddingHorizontal: 12,
+    height: '100%',
+    justifyContent: 'center',
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  tfBtnActive: { borderBottomColor: '#D8B459' },
+  tfText: { color: '#888', fontSize: 12, fontWeight: '500' },
   tfTextActive: { color: '#FFF' },
   tfBtnIcon: { paddingHorizontal: 10, height: '100%', justifyContent: 'center' },
 
   // Chart
-  chartWrapper: { flex: 1, backgroundColor: '#0B0E11', position: 'relative' },
-  webView: { flex: 1, backgroundColor: '#0B0E11' },
-  loader: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0B0E11', zIndex: 10 },
+  chartWrapper: { flex: 1, backgroundColor: '#0B0D10', position: 'relative' },
+  webView: { flex: 1, backgroundColor: '#0B0D10' },
+  loader: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#0B0D10',
+    zIndex: 10,
+  },
 
   // Footer
-  footer: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: 15, borderTopWidth: 1, borderColor: '#161A1F', backgroundColor: '#0B0E11' },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingVertical: 15,
+    borderTopWidth: 1,
+    backgroundColor: '#0B0D10',
+    borderColor: '#283038',
+  },
   actionBtn: { alignItems: 'center', gap: 6 },
-  actionText: { color: '#A0A0A0', fontSize: 11, fontWeight: '600' }
+  actionText: { color: '#A0A0A0', fontSize: 11, fontWeight: '600' },
 });

@@ -2,8 +2,10 @@ package com.ktsmarkets
 
 import android.app.DownloadManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Environment
+import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -47,10 +49,53 @@ class BotDownloadModule(private val reactContext: ReactApplicationContext) :
       request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, uniqueName)
 
       val manager = reactContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-      manager.enqueue(request)
-      promise.resolve(true)
+      val downloadId = manager.enqueue(request)
+      promise.resolve(Arguments.createMap().apply {
+        putDouble("downloadId", downloadId.toDouble())
+        putString("fileName", uniqueName)
+      })
     } catch (error: Exception) {
       promise.reject("DOWNLOAD_START_FAILED", "Unable to start the bot file download.", error)
+    }
+  }
+
+  @ReactMethod
+  fun share(downloadId: Double, promise: Promise) {
+    try {
+      val manager = reactContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+      val id = downloadId.toLong()
+      manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+        if (!cursor.moveToFirst()) {
+          promise.reject("DOWNLOAD_NOT_FOUND", "Download record was not found. Download the bot file again.")
+          return
+        }
+
+        val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+        if (status != DownloadManager.STATUS_SUCCESSFUL) {
+          promise.reject("DOWNLOAD_NOT_READY", "The bot file is still downloading. Try sharing again after it completes.")
+          return
+        }
+      }
+
+      val fileUri = manager.getUriForDownloadedFile(id)
+      if (fileUri == null) {
+        promise.reject("DOWNLOAD_FILE_MISSING", "The downloaded bot file could not be opened.")
+        return
+      }
+
+      val shareIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "application/octet-stream"
+        putExtra(Intent.EXTRA_STREAM, fileUri)
+        putExtra(Intent.EXTRA_SUBJECT, "KTS Trading Bot File")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+      val chooser = Intent.createChooser(shareIntent, "Share KTS Bot File").apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      reactContext.startActivity(chooser)
+      promise.resolve(true)
+    } catch (error: Exception) {
+      promise.reject("FILE_SHARE_FAILED", "Unable to share the downloaded bot file.", error)
     }
   }
 }

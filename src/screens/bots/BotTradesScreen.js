@@ -1,7 +1,8 @@
+import { NoticeState } from '../../components/common/NoticeState';
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity } from '../../theme/native';
 import { useDispatch, useSelector } from 'react-redux';
-import { COLORS } from '../../theme/colors';
+import { COLORS } from '../../theme/darkTheme';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { SPACING, RADIUS } from '../../theme/spacing';
 import { Badge } from '../../components/common/Badge';
@@ -54,11 +55,9 @@ export const BotTradesScreen = () => {
         keyExtractor={(item, i) => String(item.id || i)}
         renderItem={renderTrade}
         ListHeaderComponent={<Text style={styles.context}>Recorded bot trades. These may not be from your account. Reported bot stats are separate from this history.</Text>}
-        ListEmptyComponent={!tradesLoading && !tradesError ? <EmptyState icon="📈" title="No Recorded Trades" message="No trade records are available yet" /> : null}
+        ListEmptyComponent={!tradesLoading && !tradesError ? <EmptyState iconName="chart-timeline-variant" title="No Recorded Trades" message="No trade records are available yet" /> : null}
         ListFooterComponent={tradesLoading ? <ActivityIndicator color={COLORS.gold} /> : tradesError ? (
-          <TouchableOpacity onPress={() => dispatch(fetchBotTrades({ page: tradesPage ? tradesPage + 1 : 1 }))}>
-            <Text style={styles.retry}>{tradesError} Tap to retry.</Text>
-          </TouchableOpacity>
+          <NoticeState title="Trade history unavailable" message={tradesError} actionLabel="Try again" onAction={() => dispatch(fetchBotTrades({ page: tradesPage ? tradesPage + 1 : 1 }))} />
         ) : null}
         onEndReached={loadNextPage}
         onEndReachedThreshold={0.4}
@@ -70,18 +69,51 @@ export const BotTradesScreen = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.black },
-  list: { padding: SPACING.screen, paddingBottom: 40 },
-  context: { ...TYPOGRAPHY.caption, color: COLORS.silver, marginBottom: SPACING.md },
+  list: { padding: 20, paddingBottom: 132 },
+  context: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.silver,
+    fontSize: 12,
+    lineHeight: 19,
+    marginBottom: 20,
+  },
   retry: { ...TYPOGRAPHY.body3, color: COLORS.gold, textAlign: 'center', padding: SPACING.md },
   symbolCol: { flex: 1 },
-  tradeCard: { backgroundColor: COLORS.darkCard, borderRadius: RADIUS.lg, padding: SPACING.lg, marginBottom: SPACING.md, borderWidth: 1, borderColor: COLORS.darkBorder },
+  tradeCard: {
+    marginBottom: SPACING.md,
+    borderColor: '#283038',
+    backgroundColor: '#14191E',
+    borderWidth: 0,
+    borderRadius: 14,
+    shadowOpacity: 0,
+    elevation: 0,
+    padding: 17,
+  },
   tradeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  symbol: { ...TYPOGRAPHY.h4, color: COLORS.white },
+  symbol: {
+    ...TYPOGRAPHY.h4,
+    color: COLORS.white,
+    fontSize: 16,
+    fontWeight: '500',
+  },
   type: { ...TYPOGRAPHY.body3, color: COLORS.silver, marginTop: 2 },
   lot: { ...TYPOGRAPHY.caption, color: COLORS.silver, marginTop: SPACING.sm },
-  prices: { flexDirection: 'row', justifyContent: 'space-between', marginTop: SPACING.md, backgroundColor: COLORS.darkSurface, borderRadius: RADIUS.sm, padding: SPACING.md },
+  prices: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: SPACING.md,
+    borderRadius: 10,
+    backgroundColor: '#0F1419',
+    padding: 12,
+  },
   priceCol: { flex: 1, alignItems: 'center' },
   priceLabel: { ...TYPOGRAPHY.caption, color: COLORS.grey },
-  priceVal: { ...TYPOGRAPHY.body2, color: COLORS.white, fontWeight: '600', marginTop: 4 },
+  priceVal: {
+    ...TYPOGRAPHY.body2,
+    color: COLORS.white,
+    marginTop: 4,
+    fontSize: 12,
+    fontWeight: '500',
+  },
   time: { ...TYPOGRAPHY.caption, color: COLORS.grey, marginTop: SPACING.sm, textAlign: 'right' },
 });

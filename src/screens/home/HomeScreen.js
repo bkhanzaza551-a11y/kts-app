@@ -1,3 +1,4 @@
+import { useProfileSetupPrompt } from '../../hooks/useProfileSetupPrompt';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   View,
@@ -9,11 +10,11 @@ import {
   Modal,
   Animated,
   AppState,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+} from '../../theme/native';
+import { useContentInsets } from '../../hooks/useContentInsets';
 import { useSelector, useDispatch } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import Icon from '../../theme/Icon';
 
 import { fetchNotifications, fetchUnreadCount } from '../../store/notificationSlice';
 import { fetchLatest } from '../../store/signalSlice';
@@ -21,8 +22,7 @@ import { fetchBot } from '../../store/botSlice';
 import { CurrencySwitcher } from '../../components/common/CurrencySwitcher';
 import { SideMenu } from '../../components/common/SideMenu';
 import { AnimatedScreen } from '../../components/common/AnimatedScreen';
-import { RiskDisclaimer } from '../../components/common/RiskDisclaimer';
-import { InteractiveTourGuide } from '../../components/common/InteractiveTourGuide';
+import { InteractiveTourGuide, useGuidedTour } from '../../components/common/InteractiveTourGuide';
 import { storage } from '../../utils/storage';
 import { triggerHaptic } from '../../utils/haptics';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -178,8 +178,21 @@ const BASE_MARKETS = [
 const LIVE_QUOTE_IDS = new Set(['BTCUSDT', 'PAXGUSDT', 'EURUSDT', 'GBPUSDT']);
 const LIVE_MARKET_TEMPLATES = BASE_MARKETS.filter((market) => LIVE_QUOTE_IDS.has(market.id));
 
+const HOME = {
+  background: '#0B0D10',
+  surface: '#15191D',
+  surfaceRaised: '#1C2126',
+  border: '#292E33',
+  text: '#F1F2F3',
+  muted: '#A3A9AF',
+  subtle: '#737C85',
+  gold: '#D8B459',
+  green: '#36B889',
+  red: '#E46B71',
+};
+
 export const HomeScreen = ({ navigation }) => {
-  const insets = useSafeAreaInsets();
+  const insets = useContentInsets();
   const dispatch = useDispatch();
   const { formatAmount } = useCurrency();
 
@@ -192,8 +205,11 @@ export const HomeScreen = ({ navigation }) => {
 
   const [refreshing, setRefreshing] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [showProfilePrompt, setShowProfilePrompt] = useState(false);
   const [showTour, setShowTour] = useState(false);
+  const [tourCheckComplete, setTourCheckComplete] = useState(false);
+  const { isActive: tourActive, completedRuns } = useGuidedTour();
+  const [showProfilePrompt, setShowProfilePrompt] = useProfileSetupPrompt(user, tourCheckComplete, tourActive || showTour);
+  useEffect(() => { if (completedRuns > 0) setTourCheckComplete(true); }, [completedRuns]);
 
   // Home Screen Feature States
   const [activeMarketTab, setActiveMarketTab] = useState('hot'); // 'hot', 'gainers', 'losers', 'metals', 'forex'
@@ -228,9 +244,11 @@ export const HomeScreen = ({ navigation }) => {
         const hasSeen = await storage.hasSeenTour();
         if (!hasSeen) {
           timer = setTimeout(() => setShowTour(true), 900);
+        } else {
+          setTourCheckComplete(true);
         }
       } catch (e) {
-        // ignore
+        setTourCheckComplete(true);
       }
     };
     checkTour();
@@ -238,15 +256,6 @@ export const HomeScreen = ({ navigation }) => {
       if (timer) clearTimeout(timer);
     };
   }, []);
-
-  // Profile completion prompt
-  useEffect(() => {
-    if (user && !user.is_profile_completed && !user.demo_account_id) {
-      setShowProfilePrompt(true);
-    } else {
-      setShowProfilePrompt(false);
-    }
-  }, [user]);
 
   // Live Market Fetcher (Binance real rates synced to local assets with Gold, Silver & Forex mapping)
   const fetchMarkets = useCallback(() => {
@@ -407,15 +416,15 @@ export const HomeScreen = ({ navigation }) => {
   const currentAlert = featuredSignal
     ? {
         tag: 'LATEST SIGNAL',
-        tagColor: '#FFD700',
+        tagColor: HOME.gold,
         title: `${signalPair} · ${signalDirection}`,
       }
     : {
         tag: connectionStatus === 'offline' ? 'OFFLINE' : 'MARKET FEED',
-        tagColor: connectionStatus === 'offline' ? '#FF3B30' : '#38BDF8',
+        tagColor: connectionStatus === 'offline' ? HOME.red : HOME.gold,
         title: connectionStatus === 'offline'
-          ? 'Live updates are unavailable. Tap to retry.'
-          : 'Live quotes are syncing. Pull down to refresh.',
+          ? 'Live updates unavailable · Tap to retry'
+          : connectionStatus === 'live' ? 'Live prices · Pull down to refresh' : 'Connecting to live markets…',
       };
   const accountEquity = Number(bot?.equity);
   const hasEquity = bot?.equity !== null
@@ -425,18 +434,18 @@ export const HomeScreen = ({ navigation }) => {
   const hasBotStats = Boolean(bot);
   const botWinRate = hasBotStats ? `${Number(bot?.win_rate || 0).toFixed(1)}%` : '—';
   const botTradeCount = hasBotStats ? Number(bot?.total_trades || 0).toLocaleString('en-US') : '—';
-  const profitColor = netProfit >= 0 ? '#00E676' : '#FF5252';
+  const profitColor = netProfit >= 0 ? HOME.green : HOME.red;
 
   // Pure Institutional Quick Actions (NO AI)
   const quickActions = [
-    { icon: 'chart-timeline-variant', label: 'Signals', screen: 'Markets', color: '#00E676' },
-    { icon: 'lightning-bolt', label: '10 Pips Bot', screen: 'Bots', color: '#FFD700' },
-    { icon: 'history', label: 'Bot Trades', screen: 'Bots', params: { screen: 'BotTrades' }, color: '#38BDF8' },
-    { icon: 'chat-processing', label: 'Chat Room', screen: 'Chat', color: '#A78BFA' },
-    { icon: 'school', label: 'Academy', screen: 'More', params: { screen: 'Education' }, color: '#F472B6' },
-    { icon: 'gamepad-variant', label: 'MT5 Demo', screen: 'More', params: { screen: 'Demo' }, color: '#34D399' },
-    { icon: 'headset', label: 'Support', screen: 'More', params: { screen: 'Support' }, color: '#FBBF24' },
-    { icon: 'view-grid', label: 'More', screen: 'More', color: '#94A3B8' },
+    { icon: 'chart-timeline-variant', label: 'Signals', screen: 'Markets' },
+    { icon: 'lightning-bolt-outline', label: '10 Pips Bot', screen: 'Bots' },
+    { icon: 'history', label: 'Bot Trades', screen: 'Bots', params: { screen: 'BotTrades' } },
+    { icon: 'chat-processing-outline', label: 'Chat Room', screen: 'Chat' },
+    { icon: 'school-outline', label: 'Academy', screen: 'More', params: { screen: 'Education' } },
+    { icon: 'gamepad-variant-outline', label: 'MT5 Demo', screen: 'More', params: { screen: 'Demo' } },
+    { icon: 'headset', label: 'Support', screen: 'More', params: { screen: 'Support' } },
+    { icon: 'view-grid-outline', label: 'More', screen: 'More' },
   ];
 
   const handleQuickAction = (a) => {
@@ -449,7 +458,8 @@ export const HomeScreen = ({ navigation }) => {
     <AnimatedScreen style={styles.container}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FFD700" />}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 105 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={HOME.gold} />}
       >
         {/* ============================================================== */}
         {/* 1. TOP INSTITUTIONAL STATUS HEADER */}
@@ -462,21 +472,22 @@ export const HomeScreen = ({ navigation }) => {
                 onPress={() => setIsMenuOpen(true)}
                 activeOpacity={0.8}
               >
-                <Icon name="menu" size={24} color="#FFFFFF" />
+                <Icon name="menu" size={21} color={HOME.text} />
               </TouchableOpacity>
               <View style={styles.nameBlock}>
+                <Text style={styles.welcomeLabel}>Welcome back</Text>
                 <View style={styles.greetingRow}>
-                  <Text style={styles.traderGreeting} numberOfLines={1}>Hello, {user?.name?.split(' ')[0] || 'Trader'}</Text>
+                  <Text style={styles.traderGreeting} numberOfLines={1}>{user?.name?.split(' ')[0] || 'Trader'}</Text>
                   {Boolean(user?.is_premium) && (
                     <View style={styles.verifiedBadge}>
-                      <Icon name="check-decagram" size={12} color="#FFD700" />
+                      <Icon name="check-decagram" size={12} color={HOME.gold} />
                       <Text style={styles.verifiedText}>PREMIUM</Text>
                     </View>
                   )}
                 </View>
                 <View style={styles.sessionRow}>
                   <View style={styles.sessionDot} />
-                  <Text style={styles.sessionText} numberOfLines={1}>Active Market Session (UTC)</Text>
+                  <Text style={styles.sessionText} numberOfLines={1}>Market session · UTC</Text>
                 </View>
               </View>
             </View>
@@ -488,7 +499,7 @@ export const HomeScreen = ({ navigation }) => {
                 activeOpacity={0.7}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <Icon name="compass-outline" size={20} color="#FFD700" />
+                <Icon name="compass-outline" size={19} color={HOME.gold} />
               </TouchableOpacity>
 
               <CurrencySwitcher compact />
@@ -498,7 +509,7 @@ export const HomeScreen = ({ navigation }) => {
                 onPress={() => navigation.navigate('Notifications')}
                 activeOpacity={0.7}
               >
-                <Icon name="bell-outline" size={21} color="#FFFFFF" />
+                <Icon name="bell-outline" size={20} color={HOME.text} />
                 {unreadNewsCount > 0 && (
                   <View style={styles.unreadCounterBadge}>
                     <Text style={styles.unreadCounterText}>
@@ -509,6 +520,68 @@ export const HomeScreen = ({ navigation }) => {
               </TouchableOpacity>
             </View>
           </View>
+
+          <TouchableOpacity
+            style={styles.botIdentityCard}
+            onPress={() => navigation.navigate('Bots')}
+            activeOpacity={0.85}
+          >
+            <View style={styles.botBrandRow}>
+              <View style={styles.botEyebrowRow}>
+                <View style={styles.botBrandDot} />
+                <Text style={styles.botEyebrow}>KTS MARKETS / AUTOMATION</Text>
+              </View>
+              <Text style={styles.botPlatform}>MT5</Text>
+            </View>
+            <View style={styles.botFeatureRow}>
+              <View style={styles.botFeatureCopy}>
+                <Text style={styles.botFeatureTitle}>KTS{'\n'}Markets</Text>
+                <Text style={styles.botFeatureSubtitle}>Automated trading for MetaTrader 5</Text>
+              </View>
+              <View style={styles.botMonogram}>
+                <Icon name="lightning-bolt-outline" size={38} color={HOME.gold} />
+                <Text style={styles.botMonogramText}>KTS</Text>
+              </View>
+            </View>
+            <View style={styles.botFeatureFooter}>
+              <View style={styles.botStateRow}>
+                <View style={[styles.botStateDot, { backgroundColor: bot?.auto_trade ? HOME.green : HOME.gold }]} />
+                <Text style={styles.botStateText}>{bot?.auto_trade ? 'Automation active' : 'Explore automated trading'}</Text>
+              </View>
+              <View style={styles.botLaunchButton}>
+                <Text style={styles.botLaunchText}>Open bot</Text>
+                <Icon name="arrow-top-right" size={16} color={HOME.background} />
+              </View>
+            </View>
+          </TouchableOpacity>
+
+        <View style={styles.quickToolsSection}>
+          <View style={styles.quickSectionHeader}>
+            <Text style={styles.quickSectionTitle}>Quick access</Text>
+            <Text style={styles.quickSectionHint}>Swipe for more</Text>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.quickToolsGrid}
+          >
+            {quickActions.map((item, index) => (
+              <TouchableOpacity
+                key={index}
+                style={styles.toolTile}
+                onPress={() => handleQuickAction(item)}
+                activeOpacity={0.75}
+              >
+                <View style={styles.toolIconCircle}>
+                  <Icon name={item.icon} size={21} color={index < 2 ? HOME.gold : HOME.muted} />
+                </View>
+                <Text style={styles.toolLabel} numberOfLines={1}>
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
 
           {/* ============================================================== */}
           {/* 2. BREAKING ECONOMIC NEWS FLASH TICKER */}
@@ -529,7 +602,7 @@ export const HomeScreen = ({ navigation }) => {
             <Text style={styles.alertHeadline} numberOfLines={1}>
               {currentAlert.title}
             </Text>
-            <Icon name="chevron-right" size={16} color="#64748B" />
+            <Icon name="chevron-right" size={16} color={HOME.subtle} />
           </TouchableOpacity>
 
           {/* ============================================================== */}
@@ -540,11 +613,8 @@ export const HomeScreen = ({ navigation }) => {
               {/* Terminal Header */}
               <View style={styles.terminalHeaderRow}>
                 <View style={styles.terminalHeaderLeft}>
-                  <View style={styles.terminalLogoIcon}>
-                    <Icon name="finance" size={18} color="#FFD700" />
-                  </View>
-                  <Text style={styles.terminalTitle} numberOfLines={1}>KTS 10-PIPS TERMINAL</Text>
-                  <View style={styles.serverBadge}>
+                  <View style={styles.terminalHeadingBlock}>
+                    <Text style={styles.terminalTitle} numberOfLines={1}>Account performance</Text>
                     <Text style={styles.serverBadgeText} numberOfLines={1}>
                       {bot?.mt5_server || 'Exness-MT5 Real'}
                     </Text>
@@ -562,7 +632,7 @@ export const HomeScreen = ({ navigation }) => {
                   <Icon
                     name={isBalanceHidden ? 'eye-off-outline' : 'eye-outline'}
                     size={18}
-                    color="#94A3B8"
+                    color={HOME.muted}
                   />
                 </TouchableOpacity>
               </View>
@@ -570,8 +640,8 @@ export const HomeScreen = ({ navigation }) => {
               {/* Equity & Live PnL Row */}
               <View style={styles.balanceMetricRow}>
                 <View>
-                  <Text style={styles.balanceLabel}>Total Account Equity</Text>
-                  <Text style={styles.balanceValue}>
+                  <Text style={styles.balanceLabel}>Account equity</Text>
+                  <Text style={styles.balanceValue} numberOfLines={1} adjustsFontSizeToFit>
                     {isBalanceHidden
                       ? '••••••••••'
                       : hasEquity
@@ -581,6 +651,8 @@ export const HomeScreen = ({ navigation }) => {
                 </View>
 
                 <View style={styles.todayPnlBadge}>
+                  <Text style={styles.pnlCaption}>Total P/L</Text>
+                  <View style={styles.pnlValueRow}>
                   <Icon
                     name={netProfit >= 0 ? 'arrow-top-right' : 'arrow-bottom-right'}
                     size={14}
@@ -591,6 +663,7 @@ export const HomeScreen = ({ navigation }) => {
                       ? `${netProfit >= 0 ? '+' : '-'}${formatAmount(Math.abs(netProfit))}`
                       : '—'}
                   </Text>
+                  </View>
                 </View>
               </View>
 
@@ -598,19 +671,19 @@ export const HomeScreen = ({ navigation }) => {
               <View style={styles.terminalStatsGrid}>
                 <View style={styles.statBox}>
                   <Text style={styles.statValue}>{botWinRate}</Text>
-                  <Text style={styles.statLabel}>Reported Win %</Text>
+                  <Text style={styles.statLabel}>Win rate</Text>
                 </View>
                 <View style={styles.statDivider} />
                 <View style={styles.statBox}>
                   <Text style={styles.statValue}>{botTradeCount}</Text>
-                  <Text style={styles.statLabel}>Reported Trades</Text>
+                  <Text style={styles.statLabel}>Trades</Text>
                 </View>
                 <View style={styles.statDivider} />
                 <View style={styles.statBox}>
                   <Text style={styles.statValue}>
                     {hasBotStats ? `${Number(bot?.take_profit_pips || 0)} Pips` : '—'}
                   </Text>
-                  <Text style={styles.statLabel}>Take Profit</Text>
+                  <Text style={styles.statLabel}>Target</Text>
                 </View>
               </View>
 
@@ -621,12 +694,12 @@ export const HomeScreen = ({ navigation }) => {
                     style={[
                       styles.autoTradeIndicator,
                       {
-                        backgroundColor: bot?.auto_trade ? '#00E676' : '#64748B',
+                        backgroundColor: bot?.auto_trade ? HOME.green : HOME.subtle,
                       },
                     ]}
                   />
                   <Text style={styles.autoTradeLabel}>
-                    AUTO-TRADE: {bot?.auto_trade ? 'ACTIVE' : 'STANDBY'}
+                    Bot {bot?.auto_trade ? 'active' : 'on standby'}
                   </Text>
                 </View>
 
@@ -635,8 +708,8 @@ export const HomeScreen = ({ navigation }) => {
                   onPress={() => navigation.navigate('Bots')}
                   activeOpacity={0.85}
                 >
-                  <Text style={styles.openTerminalBtnText}>Open Terminal</Text>
-                  <Icon name="arrow-right" size={15} color="#0B0E14" />
+                  <Text style={styles.openTerminalBtnText}>View bot</Text>
+                  <Icon name="arrow-right" size={15} color={HOME.gold} />
                 </TouchableOpacity>
               </View>
             </View>
@@ -646,33 +719,13 @@ export const HomeScreen = ({ navigation }) => {
         {/* ============================================================== */}
         {/* 4. QUICK TOOLS MATRIX (8 LUXURY FINTECH TILES) */}
         {/* ============================================================== */}
-        <View style={styles.quickToolsSection}>
-          <View style={styles.quickToolsGrid}>
-            {quickActions.map((item, index) => (
-              <TouchableOpacity
-                key={index}
-                style={styles.toolTile}
-                onPress={() => handleQuickAction(item)}
-                activeOpacity={0.75}
-              >
-                <View style={[styles.toolIconCircle, { backgroundColor: item.color + '14', borderColor: item.color + '30' }]}>
-                  <Icon name={item.icon} size={22} color={item.color} />
-                </View>
-                <Text style={styles.toolLabel} numberOfLines={1}>
-                  {item.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
         {/* ============================================================== */}
         {/* 5. MULTI-WINDOW MARKET EXPLORER (TOP TRADING APPS STANDARD) */}
         {/* ============================================================== */}
         <View style={styles.marketExplorerSection}>
           <View style={styles.sectionHeaderTitleRow}>
             <View style={styles.sectionTitleBlock}>
-              <Text style={styles.sectionMainTitle}>Markets Explorer</Text>
+              <Text style={styles.sectionMainTitle}>Markets</Text>
               <Text style={styles.sectionSubTitle}>
                 {lastMarketUpdate
                   ? `Live public quotes · Updated ${lastMarketUpdate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
@@ -689,15 +742,15 @@ export const HomeScreen = ({ navigation }) => {
               <View
                 style={[
                   styles.liveStreamDot,
-                  connectionStatus === 'syncing' && { backgroundColor: '#FFA000' },
-                  connectionStatus === 'offline' && { backgroundColor: '#FF3B30' },
+                  connectionStatus === 'syncing' && { backgroundColor: HOME.gold },
+                  connectionStatus === 'offline' && { backgroundColor: HOME.red },
                 ]}
               />
               <Text
                 style={[
                   styles.liveStreamText,
-                  connectionStatus === 'syncing' && { color: '#FFA000' },
-                  connectionStatus === 'offline' && { color: '#FF3B30' },
+                  connectionStatus === 'syncing' && { color: HOME.gold },
+                  connectionStatus === 'offline' && { color: HOME.red },
                 ]}
               >
                 {connectionStatus === 'syncing'
@@ -716,11 +769,11 @@ export const HomeScreen = ({ navigation }) => {
             contentContainerStyle={styles.windowTabsRow}
           >
             {[
-              { id: 'hot', label: '🔥 Hot' },
-              { id: 'gainers', label: '📈 Top Gainers' },
-              { id: 'losers', label: '📉 Top Losers' },
-              { id: 'metals', label: '🟡 Gold & Metals' },
-              { id: 'forex', label: '💱 Forex Majors' },
+              { id: 'hot', label: 'Hot' },
+              { id: 'gainers', label: 'Top gainers' },
+              { id: 'losers', label: 'Top losers' },
+              { id: 'metals', label: 'Gold & metals' },
+              { id: 'forex', label: 'Forex majors' },
             ].map((tab) => {
               const isActive = activeMarketTab === tab.id;
               return (
@@ -743,16 +796,15 @@ export const HomeScreen = ({ navigation }) => {
 
           {/* Column Header Titles */}
           <View style={styles.marketListHeaderRow}>
-            <Text style={styles.marketColName}>PAIR / VOLUME</Text>
-            <Text style={styles.marketColTrend}>TREND</Text>
-            <Text style={styles.marketColPrice}>LAST PRICE / 24H</Text>
+            <Text style={styles.marketColName}>ASSET</Text>
+            <Text style={styles.marketColPrice}>LAST / 24H</Text>
           </View>
 
           {/* Asset Rows List (Memoized) */}
           <View style={styles.marketRowsCard}>
             {filteredAssets.length === 0 && (
               <View style={styles.emptySignalBox}>
-                <Icon name="wifi-off" size={32} color="#64748B" />
+                <Icon name="wifi-off" size={26} color={HOME.subtle} />
                 <Text style={styles.emptySignalTitle}>Live Quotes Unavailable</Text>
                 <Text style={styles.emptySignalSub}>Check your connection and pull down to retry.</Text>
               </View>
@@ -760,7 +812,7 @@ export const HomeScreen = ({ navigation }) => {
             {filteredAssets.map((asset, idx) => {
               const changeValue = Number(asset.change);
               const movement = changeValue > 0 ? 'up' : changeValue < 0 ? 'down' : 'flat';
-              const movementColor = movement === 'up' ? '#00E676' : movement === 'down' ? '#FF3B30' : '#94A3B8';
+              const movementColor = movement === 'up' ? HOME.green : movement === 'down' ? HOME.red : HOME.muted;
               const flash = tickFlashes[asset.id];
               const formattedPrice =
                 asset.price < 10
@@ -787,29 +839,12 @@ export const HomeScreen = ({ navigation }) => {
                   {/* Left: Icon & Symbol */}
                   <View style={styles.assetLeftCol}>
                     <View style={styles.assetIconCircle}>
-                      <Icon name={asset.icon} size={18} color="#FFD700" />
+                      <Icon name={asset.icon} size={18} color={HOME.gold} />
                     </View>
                     <View style={styles.assetNameWrap}>
                       <Text style={styles.assetSymbolText}>{asset.symbol}</Text>
                       <Text style={styles.assetVolumeText}>{asset.vol}</Text>
                     </View>
-                  </View>
-
-                  {/* Center: Mini Trend Sparkline Wave */}
-                  <View style={styles.sparklineWaveContainer}>
-                    {asset.sparkline.map((h, i) => (
-                      <View
-                        key={i}
-                        style={[
-                          styles.sparklineBar,
-                          {
-                            height: Math.max(6, (h / 100) * 22),
-                            backgroundColor: movementColor,
-                            opacity: 0.35 + (i / asset.sparkline.length) * 0.65,
-                          },
-                        ]}
-                      />
-                    ))}
                   </View>
 
                   {/* Right: Live Price & Percentage Badge with Real-Time Tick Flashes */}
@@ -824,8 +859,8 @@ export const HomeScreen = ({ navigation }) => {
                       <Text
                         style={[
                           styles.assetPriceNumber,
-                          flash === 'up' && { color: '#00E676' },
-                          flash === 'down' && { color: '#FF3B30' },
+                          flash === 'up' && { color: HOME.green },
+                          flash === 'down' && { color: HOME.red },
                         ]}
                       >
                         {formattedPrice}
@@ -861,11 +896,13 @@ export const HomeScreen = ({ navigation }) => {
           <View style={styles.sentimentCard}>
             <View style={styles.sentimentHeader}>
               <View style={styles.sentimentTitleRow}>
-                <Icon name="scale-balance" size={18} color="#FFD700" style={{ marginRight: 6 }} />
-                <Text style={styles.sentimentTitle}>Live Market Breadth</Text>
+                <Icon name="chart-donut" size={17} color={HOME.gold} />
+                <Text style={styles.sentimentTitle}>Market pulse</Text>
               </View>
               <View style={styles.sentimentIndexPill}>
-                <Text style={styles.sentimentIndexText}>{marketBreadth}% Positive</Text>
+                <Text style={[styles.sentimentIndexText, { color: marketBreadth >= 50 ? HOME.green : HOME.red }]}>
+                  {marketBreadth}% non-negative
+                </Text>
               </View>
             </View>
 
@@ -875,21 +912,9 @@ export const HomeScreen = ({ navigation }) => {
               <View style={[styles.sentimentFillBears, { width: `${bearishBreadth}%` }]} />
             </View>
 
-            <View style={styles.sentimentLabelsRow}>
-              <View style={styles.sentimentLabelSide}>
-                <View style={[styles.sentimentDot, { backgroundColor: '#00E676' }]} />
-                <Text style={styles.bullsText}>{marketBreadth}% Non-negative</Text>
-              </View>
-              <View style={styles.sentimentLabelSide}>
-                <Text style={styles.bearsText}>{bearishBreadth}% Negative</Text>
-                <View style={[styles.sentimentDot, { backgroundColor: '#FF3B30' }]} />
-              </View>
-            </View>
-
             <View style={styles.sentimentFootnoteBox}>
-              <Icon name="information-outline" size={14} color="#94A3B8" />
               <Text style={styles.sentimentFootnoteText}>
-                Derived from the 24-hour change of currently available live pairs; this is not order-book sentiment.
+                Based on 24h change of live pairs · {bearishBreadth}% negative
               </Text>
             </View>
           </View>
@@ -901,8 +926,8 @@ export const HomeScreen = ({ navigation }) => {
         <View style={styles.signalsSectionContainer}>
           <View style={styles.sectionHeaderTitleRow}>
             <View style={styles.sectionTitleBlock}>
-              <Text style={styles.sectionMainTitle}>Latest Trading Signals</Text>
-              <Text style={styles.sectionSubTitle}>Server-published setups and risk levels</Text>
+              <Text style={styles.sectionMainTitle}>Trading signals</Text>
+              <Text style={styles.sectionSubTitle}>Latest published setups</Text>
             </View>
             <TouchableOpacity
               onPress={() => navigation.navigate('Markets')}
@@ -910,22 +935,22 @@ export const HomeScreen = ({ navigation }) => {
               style={styles.viewAllSignalsBtn}
             >
               <Text style={styles.viewAllSignalsText}>View All</Text>
-              <Icon name="arrow-right" size={14} color="#FFD700" />
+              <Icon name="arrow-right" size={14} color={HOME.gold} />
             </TouchableOpacity>
           </View>
 
           {!latest || latest.length === 0 ? (
             <View style={styles.emptySignalBox}>
-              <Icon name="chart-box-outline" size={42} color="#334155" />
-              <Text style={styles.emptySignalTitle}>Scanning For Institutional Breakouts</Text>
+              <Icon name="chart-box-outline" size={30} color={HOME.subtle} />
+              <Text style={styles.emptySignalTitle}>No active signals</Text>
               <Text style={styles.emptySignalSub}>
-                Signals will populate immediately once technical confirmation is reached.
+                New signals will appear here when published.
               </Text>
             </View>
           ) : (
             latest.slice(0, 3).map((signal) => {
               const isBuy = signal.direction === 'buy';
-              const directionColor = isBuy ? '#00E676' : '#FF3B30';
+              const directionColor = isBuy ? HOME.green : HOME.red;
 
               return (
                 <View key={signal.id} style={styles.signalCard}>
@@ -986,13 +1011,13 @@ export const HomeScreen = ({ navigation }) => {
                     </View>
                     <View style={styles.priceMatrixCol}>
                       <Text style={styles.priceMatrixLabel}>Target (TP)</Text>
-                      <Text style={[styles.priceMatrixValue, { color: '#00E676' }]}>
+                      <Text style={[styles.priceMatrixValue, { color: HOME.green }]}>
                         {Number(signal?.take_profit ?? 0).toFixed(4)}
                       </Text>
                     </View>
                     <View style={styles.priceMatrixCol}>
                       <Text style={styles.priceMatrixLabel}>Stop Loss (SL)</Text>
-                      <Text style={[styles.priceMatrixValue, { color: '#FF3B30' }]}>
+                      <Text style={[styles.priceMatrixValue, { color: HOME.red }]}>
                         {Number(signal?.stop_loss ?? 0).toFixed(4)}
                       </Text>
                     </View>
@@ -1012,15 +1037,16 @@ export const HomeScreen = ({ navigation }) => {
                     activeOpacity={0.8}
                   >
                     <Text style={styles.signalActionBtnText}>Inspect Technical Chart</Text>
-                    <Icon name="chart-areaspline" size={16} color="#FFD700" />
+                    <Icon name="chart-areaspline" size={16} color={HOME.gold} />
                   </TouchableOpacity>
                 </View>
               );
             })
           )}
         </View>
-        <RiskDisclaimer style={{ marginTop: 20, marginBottom: 30 }} />
       </ScrollView>
+
+      <View pointerEvents="none" style={[styles.statusBarScrim, { height: insets.top }]} />
 
       {/* Slide Drawer Menu */}
       <SideMenu
@@ -1076,7 +1102,7 @@ export const HomeScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#070A0F', // Institutional Obsidian Dark
@@ -1959,4 +1985,259 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
+});
+
+// Dark home presentation. The data sources and navigation above stay independent
+// of these visual tokens so the other theme can be added screen by screen.
+const presentationStyles = StyleSheet.create({
+  ...baseStyles,
+  container: { flex: 1, backgroundColor: HOME.background },
+  statusBarScrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: HOME.background },
+  headerContainer: {
+    backgroundColor: HOME.background,
+    paddingHorizontal: 20,
+    paddingBottom: 6,
+  },
+  headerTopRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  profileSection: {
+    flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0, gap: 10,
+  },
+  drawerButton: {
+    width: 36, height: 36, alignItems: 'center', justifyContent: 'center',
+  },
+  nameBlock: { flex: 1, minWidth: 0, justifyContent: 'center' },
+  greetingRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  traderGreeting: {
+    color: HOME.text, fontSize: 17, fontWeight: '700', flexShrink: 1,
+  },
+  verifiedBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 2,
+    paddingHorizontal: 5, paddingVertical: 2, borderRadius: 4,
+    backgroundColor: '#29251B',
+  },
+  verifiedText: { color: HOME.gold, fontSize: 8, fontWeight: '700' },
+  sessionRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+  sessionDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: HOME.green },
+  sessionText: { color: HOME.subtle, fontSize: 10, fontWeight: '500', flexShrink: 1 },
+  headerActionButtons: { flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 3 },
+  guideButton: { width: 32, height: 34, alignItems: 'center', justifyContent: 'center' },
+  notificationButton: {
+    width: 34, height: 34, alignItems: 'center', justifyContent: 'center',
+    position: 'relative',
+  },
+  unreadCounterBadge: {
+    position: 'absolute', top: -2, right: -3, minWidth: 16, height: 16,
+    borderRadius: 8, backgroundColor: HOME.gold, alignItems: 'center',
+    justifyContent: 'center', paddingHorizontal: 3,
+  },
+  unreadCounterText: { color: HOME.background, fontSize: 9, fontWeight: '700' },
+  economicAlertBar: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: HOME.surface, borderWidth: 1, borderColor: HOME.border,
+    borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, marginBottom: 14,
+  },
+  alertTag: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 4 },
+  alertTagText: { fontSize: 9, fontWeight: '700' },
+  alertHeadline: { flex: 1, color: '#C8CDD1', fontSize: 11, fontWeight: '500' },
+  terminalWindow: {
+    backgroundColor: HOME.surface, borderWidth: 1, borderColor: HOME.border,
+    borderRadius: 12, overflow: 'hidden',
+  },
+  terminalGlassLayer: { paddingHorizontal: 16, paddingVertical: 14 },
+  terminalHeaderRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    marginBottom: 13,
+  },
+  terminalHeaderLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0, gap: 10 },
+  terminalLogoIcon: {
+    width: 32, height: 32, borderRadius: 8, backgroundColor: '#25231E',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  terminalHeadingBlock: { flex: 1, minWidth: 0 },
+  terminalTitle: { color: HOME.text, fontSize: 14, fontWeight: '700' },
+  serverBadgeText: { color: HOME.subtle, fontSize: 10, marginTop: 3 },
+  eyeToggleBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  balanceMetricRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end',
+    marginBottom: 14,
+  },
+  balanceLabel: { color: HOME.muted, fontSize: 10, fontWeight: '500', marginBottom: 4 },
+  balanceValue: { color: HOME.text, fontSize: 28, fontWeight: '700', letterSpacing: -0.7 },
+  todayPnlBadge: { alignItems: 'flex-end', paddingBottom: 3, marginLeft: 4 },
+  pnlCaption: { color: HOME.subtle, fontSize: 10, marginBottom: 4 },
+  pnlValueRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  todayPnlText: { fontSize: 12, fontWeight: '600' },
+  terminalStatsGrid: {
+    flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1,
+    borderColor: HOME.border, paddingVertical: 11, marginBottom: 12,
+  },
+  statBox: { flex: 1, alignItems: 'flex-start', paddingLeft: 4 },
+  statValue: { color: HOME.text, fontSize: 15, fontWeight: '700' },
+  statLabel: { color: HOME.subtle, fontSize: 9, fontWeight: '500', marginTop: 4 },
+  statDivider: { width: 1, height: 26, alignSelf: 'center', backgroundColor: HOME.border, marginHorizontal: 4 },
+  terminalControlDock: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  autoTradeToggleBox: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
+  autoTradeIndicator: { width: 6, height: 6, borderRadius: 3 },
+  autoTradeLabel: { color: HOME.muted, fontSize: 9, fontWeight: '600', letterSpacing: 0.2 },
+  openTerminalActionBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 6,
+  },
+  openTerminalBtnText: { color: HOME.gold, fontSize: 11, fontWeight: '700' },
+  quickToolsSection: { paddingHorizontal: 20, marginTop: 22, marginBottom: 3 },
+  quickSectionHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 14 },
+  quickSectionTitle: { color: HOME.text, fontSize: 18, fontWeight: '700' },
+  quickSectionHint: { color: HOME.subtle, fontSize: 9, fontWeight: '600', letterSpacing: 0.8 },
+  quickToolsGrid: { flexDirection: 'row', gap: 17, paddingRight: 20 },
+  toolTile: { width: 61, alignItems: 'center', gap: 7 },
+  toolIconCircle: {
+    width: 44, height: 44, borderRadius: 11, backgroundColor: HOME.surfaceRaised,
+    borderWidth: 1, borderColor: HOME.border, alignItems: 'center', justifyContent: 'center',
+  },
+  toolLabel: { color: HOME.muted, fontSize: 10, fontWeight: '500', textAlign: 'center' },
+  marketExplorerSection: { marginTop: 23, paddingHorizontal: 20 },
+  sectionHeaderTitleRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16,
+  },
+  sectionMainTitle: { color: HOME.text, fontSize: 18, fontWeight: '700' },
+  sectionSubTitle: { color: HOME.subtle, fontSize: 10, marginTop: 3 },
+  liveStreamPill: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  liveStreamPillSyncing: {},
+  liveStreamPillOffline: {},
+  liveStreamDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: HOME.green },
+  liveStreamText: { color: HOME.green, fontSize: 9, fontWeight: '700', letterSpacing: 0.4 },
+  windowTabsRow: { gap: 19, paddingBottom: 10 },
+  windowTabItem: { paddingVertical: 9, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  windowTabItemActive: { borderBottomColor: HOME.gold },
+  windowTabText: { color: HOME.muted, fontSize: 11, fontWeight: '500' },
+  windowTabTextActive: { color: HOME.text, fontWeight: '600' },
+  marketListHeaderRow: { flexDirection: 'row', paddingVertical: 10, paddingHorizontal: 8 },
+  marketColName: { color: HOME.subtle, fontSize: 9, fontWeight: '600', flex: 1.5, letterSpacing: 0.4 },
+  marketColTrend: { color: HOME.subtle, fontSize: 9, fontWeight: '600', flex: 1, textAlign: 'center', letterSpacing: 0.4 },
+  marketColPrice: { color: HOME.subtle, fontSize: 9, fontWeight: '600', flex: 1.5, textAlign: 'right', letterSpacing: 0.4 },
+  marketRowsCard: { backgroundColor: 'transparent' },
+  assetRowItem: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 12, marginBottom: 7, backgroundColor: HOME.surface, borderWidth: 1, borderColor: HOME.border, borderRadius: 10 },
+  assetRowBorder: {},
+  assetLeftCol: { flexDirection: 'row', alignItems: 'center', flex: 1, gap: 9 },
+  assetRightCol: { alignItems: 'flex-end' },
+  assetIconCircle: { width: 30, height: 30, borderRadius: 8, backgroundColor: HOME.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  assetSymbolText: { color: HOME.text, fontSize: 12, fontWeight: '700' },
+  assetVolumeText: { color: HOME.subtle, fontSize: 9, marginTop: 2 },
+  assetPriceNumber: { color: HOME.text, fontSize: 12, fontWeight: '700' },
+  priceTickContainer: { paddingHorizontal: 2, paddingVertical: 1, borderRadius: 3 },
+  priceTickFlashUp: { backgroundColor: '#1D302A' },
+  priceTickFlashDown: { backgroundColor: '#332629' },
+  changePercentPill: { marginTop: 2 },
+  changePercentText: { fontSize: 10, fontWeight: '600' },
+  sentimentCardContainer: { paddingHorizontal: 20, marginTop: 22 },
+  sentimentCard: { backgroundColor: HOME.surface, borderRadius: 10, padding: 14, borderWidth: 1, borderColor: HOME.border },
+  sentimentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 11 },
+  sentimentTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sentimentTitle: { color: HOME.text, fontSize: 13, fontWeight: '700' },
+  sentimentIndexPill: {},
+  sentimentIndexText: { color: HOME.green, fontSize: 10, fontWeight: '600' },
+  sentimentRatioBar: { flexDirection: 'row', height: 5, borderRadius: 3, overflow: 'hidden', backgroundColor: HOME.border, marginBottom: 8 },
+  sentimentFillBulls: { backgroundColor: HOME.green },
+  sentimentFillBears: { backgroundColor: HOME.red },
+  bullsText: { color: HOME.muted, fontSize: 10, fontWeight: '500' },
+  bearsText: { color: HOME.muted, fontSize: 10, fontWeight: '500' },
+  sentimentFootnoteBox: { flexDirection: 'row', alignItems: 'center' },
+  sentimentFootnoteText: { color: HOME.subtle, fontSize: 10, flex: 1 },
+  signalsSectionContainer: { paddingHorizontal: 20, marginTop: 26 },
+  viewAllSignalsText: { color: HOME.gold, fontSize: 11, fontWeight: '600' },
+  emptySignalBox: { backgroundColor: HOME.surface, padding: 25, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: HOME.border },
+  emptySignalTitle: { color: HOME.text, fontSize: 13, fontWeight: '600', marginTop: 10, textAlign: 'center' },
+  emptySignalSub: { color: HOME.subtle, fontSize: 11, textAlign: 'center', marginTop: 5, lineHeight: 16 },
+  signalCard: { backgroundColor: HOME.surface, borderRadius: 12, padding: 15, marginBottom: 10, borderWidth: 1, borderColor: HOME.border },
+  rrBarStopLoss: { width: '25%', height: '100%', backgroundColor: HOME.red },
+  rrBarTakeProfit: { width: '75%', height: '100%', backgroundColor: HOME.green },
+  signalSymbolHeader: { color: HOME.text, fontSize: 14, fontWeight: '700' },
+  signalTimeHeader: { color: HOME.subtle, fontSize: 10, marginTop: 2 },
+  riskRewardTag: { paddingHorizontal: 5, paddingVertical: 2 },
+  riskRewardTagText: { color: HOME.muted, fontSize: 9, fontWeight: '600' },
+  priceMatrixCard: { flexDirection: 'row', paddingVertical: 12, marginBottom: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: HOME.border },
+  priceMatrixLabel: { color: HOME.subtle, fontSize: 9, fontWeight: '500', marginBottom: 4 },
+  priceMatrixValue: { color: HOME.text, fontSize: 12, fontWeight: '700' },
+  signalActionBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
+  signalActionBtnText: { color: HOME.gold, fontSize: 11, fontWeight: '600' },
+});
+
+const styles = StyleSheet.create({
+  ...presentationStyles,
+  welcomeLabel: { color: HOME.muted, fontSize: 10, marginBottom: 2 },
+  headerContainer: { paddingHorizontal: 18, backgroundColor: HOME.background },
+  headerTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 15 },
+  drawerButton: { width: 35, height: 35, borderRadius: 18, backgroundColor: HOME.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  traderGreeting: { color: HOME.text, fontSize: 14, fontWeight: '600', flexShrink: 1 },
+  sessionRow: { display: 'none' },
+  guideButton: { width: 28, height: 32, alignItems: 'center', justifyContent: 'center' },
+  quickToolsSection: { marginTop: 2, marginBottom: 18 },
+  quickSectionHeader: { display: 'none' },
+  quickToolsGrid: { flexDirection: 'row', gap: 13, paddingRight: 10 },
+  toolTile: { width: 56, alignItems: 'center', gap: 7 },
+  toolIconCircle: { width: 44, height: 44, borderRadius: 12, backgroundColor: HOME.surface, borderWidth: 1, borderColor: HOME.border, alignItems: 'center', justifyContent: 'center' },
+  toolLabel: { color: HOME.muted, fontSize: 9, textAlign: 'center' },
+  economicAlertBar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, marginBottom: 13 },
+  alertTag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 5, paddingVertical: 3, borderRadius: 4 },
+  alertTagText: { fontSize: 8, fontWeight: '600' },
+  alertHeadline: { flex: 1, color: HOME.muted, fontSize: 10 },
+  terminalWindow: { backgroundColor: HOME.surface, borderWidth: 1, borderColor: HOME.border, borderRadius: 10, overflow: 'hidden' },
+  terminalGlassLayer: { paddingHorizontal: 14, paddingVertical: 11 },
+  terminalHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  terminalTitle: { color: HOME.text, fontSize: 13, fontWeight: '600' },
+  serverBadgeText: { color: HOME.subtle, fontSize: 9, marginTop: 3 },
+  balanceLabel: { color: HOME.muted, fontSize: 10, marginBottom: 4 },
+  balanceValue: { color: HOME.text, fontSize: 25, fontWeight: '600', letterSpacing: -0.5 },
+  balanceMetricRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 13 },
+  terminalStatsGrid: { flexDirection: 'row', borderTopWidth: 1, borderColor: HOME.border, paddingTop: 10, marginBottom: 9 },
+  statValue: { color: HOME.text, fontSize: 13, fontWeight: '600' },
+  statLabel: { color: HOME.subtle, fontSize: 9, marginTop: 3 },
+  statDivider: { width: 1, height: 23, backgroundColor: HOME.border, marginHorizontal: 8 },
+  terminalControlDock: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 5 },
+  marketExplorerSection: { paddingHorizontal: 18, marginTop: 22 },
+  sectionHeaderTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 11 },
+  sectionMainTitle: { color: HOME.text, fontSize: 15, fontWeight: '600' },
+  sectionSubTitle: { color: HOME.subtle, fontSize: 9, marginTop: 4 },
+  windowTabsRow: { gap: 18, paddingBottom: 9 },
+  windowTabItem: { paddingVertical: 7, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  windowTabItemActive: { borderBottomColor: HOME.gold },
+  windowTabText: { color: HOME.muted, fontSize: 10 },
+  windowTabTextActive: { color: HOME.text, fontWeight: '600' },
+  marketListHeaderRow: { flexDirection: 'row', paddingHorizontal: 2, paddingVertical: 7 },
+  assetRowItem: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 11, paddingVertical: 10, marginBottom: 6, backgroundColor: HOME.surface, borderRadius: 8, borderWidth: 0.5, borderColor: HOME.border },
+  assetIconCircle: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: HOME.surfaceRaised },
+  assetSymbolText: { color: HOME.text, fontSize: 11, fontWeight: '600' },
+  assetPriceNumber: { color: HOME.text, fontSize: 11, fontWeight: '600' },
+  assetVolumeText: { color: HOME.subtle, fontSize: 9, marginTop: 3 },
+  changePercentPill: { marginTop: 3, paddingHorizontal: 0, paddingVertical: 0, backgroundColor: 'transparent' },
+  changePercentText: { fontSize: 9, fontWeight: '500' },
+  sentimentCardContainer: { paddingHorizontal: 18, marginTop: 13 },
+  sentimentCard: { padding: 12, backgroundColor: HOME.surface, borderRadius: 8 },
+  sentimentTitle: { color: HOME.text, fontSize: 12, fontWeight: '600' },
+  signalsSectionContainer: { paddingHorizontal: 18, marginTop: 22 },
+  emptySignalBox: { backgroundColor: HOME.surface, padding: 16, borderRadius: 8, alignItems: 'center' },
+  emptySignalTitle: { color: HOME.text, fontSize: 12, fontWeight: '500', marginTop: 7 },
+  emptySignalSub: { color: HOME.subtle, fontSize: 10, textAlign: 'center', marginTop: 4 },
+
+  botIdentityCard: { backgroundColor: '#171A1C', borderRadius: 14, borderWidth: 1, borderColor: '#37352D', padding: 13, marginBottom: 16 },
+  botBrandRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  botEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  botBrandDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: HOME.gold },
+  botEyebrow: { color: HOME.gold, fontSize: 8, fontWeight: '600', letterSpacing: 1.1 },
+  botPlatform: { color: HOME.muted, fontSize: 9, fontWeight: '600' },
+  botFeatureRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
+  botFeatureCopy: { flex: 1 },
+  botFeatureTitle: { color: HOME.text, fontSize: 23, lineHeight: 27, fontWeight: '600', letterSpacing: -0.5 },
+  botFeatureSubtitle: { color: HOME.muted, fontSize: 10, marginTop: 6 },
+  botMonogram: { width: 65, height: 68, alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderLeftColor: '#3A372E', marginLeft: 10, gap: 7 },
+  botMonogramText: { color: HOME.gold, fontSize: 10, fontWeight: '600', letterSpacing: 1.6 },
+  botFeatureFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: HOME.border, paddingTop: 9 },
+  botStateRow: { flexDirection: 'row', alignItems: 'center', gap: 5, flex: 1 },
+  botStateDot: { width: 5, height: 5, borderRadius: 3 },
+  botStateText: { color: HOME.muted, fontSize: 9 },
+  botLaunchButton: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: HOME.gold, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 6 },
+  botLaunchText: { color: HOME.background, fontSize: 10, fontWeight: '600' },
+
 });

@@ -1,7 +1,7 @@
 ﻿import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, SafeAreaView } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, SafeAreaView } from '../../theme/native';
 import { useDispatch, useSelector } from 'react-redux';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import Icon from '../../theme/Icon';
 import { Button } from '../../components/common/Button';
 import {
   verifyOtp,
@@ -22,13 +22,9 @@ export const OtpVerificationScreen = ({ navigation, route }) => {
   const [resendCooldown, setResendCooldown] = useState(0);
   const inputs = useRef([]);
   const dispatch = useDispatch();
-  const { isLoading, error, isSecurityCodePending, pendingEmail, user } = useSelector(s => s.auth);
+  const { isLoading, error, pendingEmail, user } = useSelector(s => s.auth);
 
   const userEmail = verificationEmail || pendingEmail || user?.email || '';
-
-  useEffect(() => {
-    if (!isEmailVerification && isSecurityCodePending) navigation.replace('SecurityCode');
-  }, [isSecurityCodePending, isEmailVerification, navigation]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return undefined;
@@ -90,14 +86,14 @@ export const OtpVerificationScreen = ({ navigation, route }) => {
         {/* Top Navigation */}
         <View style={styles.topNav}>
           <TouchableOpacity onPress={handleBack} style={styles.backBtn} hitSlop={{top:15, bottom:15, left:15, right:15}}>
-            <Icon name="arrow-left" size={24} color="#FFFFFF" />
+            <Icon name="arrow-left" size={24} color="#F0F2F4" />
           </TouchableOpacity>
         </View>
 
         <View style={styles.content}>
           {/* Minimal Icon */}
           <View style={styles.iconContainer}>
-            <Icon name={isEmailVerification ? "email-fast-outline" : "shield-check-outline"} size={36} color="#FFD700" />
+            <Icon name={isEmailVerification ? "email-fast-outline" : "shield-check-outline"} size={36} color="#D8B459" />
           </View>
 
           <Text style={styles.title}>{isEmailVerification ? 'Verify your email' : 'Verification Code'}</Text>
@@ -165,37 +161,70 @@ export const OtpVerificationScreen = ({ navigation, route }) => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000000' },
+  container: { flex: 1, backgroundColor: '#0B0D10' },
   keyboardView: { flex: 1 },
   topNav: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 10 },
   backBtn: { width: 40, height: 40, justifyContent: 'center' },
   content: { flex: 1, paddingHorizontal: 24, paddingTop: 20 },
-  iconContainer: { 
-    width: 64, height: 64, borderRadius: 32, 
-    backgroundColor: 'rgba(255, 215, 0, 0.1)', 
-    alignItems: 'center', justifyContent: 'center',
+  iconContainer: {
+    backgroundColor: 'rgba(255, 215, 0, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 215, 0, 0.2)'
+    borderColor: 'rgba(255, 215, 0, 0.2)',
+    width: 46,
+    height: 46,
+    borderRadius: 13,
+    borderWidth: 0,
   },
-  title: { fontSize: 28, color: '#FFFFFF', fontWeight: '700', marginBottom: 12, letterSpacing: 0.5 },
-  subtitle: { fontSize: 15, color: '#A0A0A0', lineHeight: 22, marginBottom: 32 },
-  highlight: { color: '#FFFFFF', fontWeight: '600' },
-  
-  errorBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255, 68, 68, 0.1)', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255, 68, 68, 0.3)', marginBottom: 24, gap: 8 },
+  title: {
+    marginBottom: 12,
+    color: '#F0F2F4',
+    fontSize: 25,
+    lineHeight: 32,
+    fontWeight: '500',
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    marginBottom: 32,
+    fontSize: 12,
+    lineHeight: 21,
+    color: '#8997A3',
+  },
+  highlight: { color: '#F0F2F4', fontWeight: '600' },
+
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 68, 68, 0.1)',
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 68, 68, 0.3)',
+    marginBottom: 24,
+    gap: 8,
+  },
   errorText: { fontSize: 13, color: '#FF4444', flex: 1 },
-  
+
   otpRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 40 },
   otpInput: {
-    width: 48, height: 56, borderRadius: 12, borderWidth: 1, borderColor: '#333333',
-    backgroundColor: '#121212', textAlign: 'center', fontSize: 24, fontWeight: '700', color: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1,
+    textAlign: 'center',
+    color: '#F0F2F4',
+    width: 44,
+    height: 52,
+    backgroundColor: '#15191D',
+    borderColor: '#303940',
+    fontSize: 22,
+    fontWeight: '500',
   },
-  otpInputFocused: { borderColor: '#FFD700', backgroundColor: '#1A1A1A' },
-  otpInputFilled: { borderColor: '#FFD700', backgroundColor: '#1A1A1A' },
-  
+  otpInputFocused: { borderColor: '#D8B459', backgroundColor: '#1B2127' },
+  otpInputFilled: { borderColor: '#70613D', backgroundColor: '#1B2127' },
+
   verifyBtn: { marginBottom: 24 },
   resendContainer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
   resendText: { fontSize: 14, color: '#A0A0A0' },
-  resendLink: { fontSize: 14, color: '#FFD700', fontWeight: '700' },
+  resendLink: { fontSize: 14, color: '#D8B459', fontWeight: '700' },
   resendLinkDisabled: { color: '#666666' },
 });

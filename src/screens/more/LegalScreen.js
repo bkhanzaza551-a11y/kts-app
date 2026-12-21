@@ -1,6 +1,7 @@
+import { PageIntro } from '../../components/common/PageIntro';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
-import { COLORS } from '../../theme/colors';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from '../../theme/native';
+import { COLORS } from '../../theme/darkTheme';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { SPACING } from '../../theme/spacing';
 import { RiskDisclaimer } from '../../components/common/RiskDisclaimer';
@@ -38,7 +39,8 @@ export const LegalScreen = ({ route }) => {
     return html
       .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
       .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
-      .replace(/<[^>]+>/g, '\n')
+      .replace(/<(?:br\b[^>]*|\/(?:p|h[1-6]|li|div))>/gi, '\n\n')
+      .replace(/<[^>]+>/g, '')
       .replace(/\n\s*\n/g, '\n\n')
       .trim();
   };
@@ -55,7 +57,7 @@ export const LegalScreen = ({ route }) => {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{content?.title || 'Legal Document'}</Text>
+      <PageIntro eyebrow="KTS MARKETS / LEGAL" title={content?.title || 'Legal document'} icon="file-document-outline" />
       <Text style={styles.body}>{cleanBody}</Text>
       <RiskDisclaimer style={{ marginTop: 30 }} />
     </ScrollView>
@@ -64,8 +66,29 @@ export const LegalScreen = ({ route }) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.black },
-  content: { padding: SPACING.screen, paddingBottom: 40 },
-  loadingContainer: { flex: 1, backgroundColor: COLORS.black, alignItems: 'center', justifyContent: 'center' },
-  title: { ...TYPOGRAPHY.h2, color: COLORS.gold, marginBottom: SPACING.xl },
-  body: { ...TYPOGRAPHY.body1, color: COLORS.silver, lineHeight: 24 },
+  content: {
+    padding: 22,
+    paddingBottom: 132,
+  },
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: COLORS.black,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    ...TYPOGRAPHY.h2,
+    fontSize: 24,
+    lineHeight: 31,
+    fontWeight: '600',
+    color: '#F0F2F4',
+    letterSpacing: -0.4,
+    marginBottom: 24,
+  },
+  body: {
+    ...TYPOGRAPHY.body1,
+    fontSize: 13,
+    lineHeight: 24,
+    color: '#A7B2BC',
+  },
 });

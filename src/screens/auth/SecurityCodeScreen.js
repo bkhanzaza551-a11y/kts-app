@@ -1,7 +1,8 @@
+import Icon from '../../theme/Icon';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, TouchableOpacity } from '../../theme/native';
 import { useDispatch, useSelector } from 'react-redux';
-import { COLORS } from '../../theme/colors';
+import { COLORS } from '../../theme/darkTheme';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { SPACING } from '../../theme/spacing';
 import { Button } from '../../components/common/Button';
@@ -31,7 +32,7 @@ export const SecurityCodeScreen = ({ navigation }) => {
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.content}>
         <View style={styles.header}>
-          <Text style={styles.emoji}>🔐</Text>
+          <Icon name="shield-lock-outline" size={30} color={COLORS.gold} style={styles.emoji} />
           <Text style={styles.title}>Security Code</Text>
           <Text style={styles.subtitle}>Enter your security code to continue</Text>
         </View>
@@ -55,12 +56,33 @@ export const SecurityCodeScreen = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.black },
-  content: { flex: 1, padding: SPACING.screen, justifyContent: 'center' },
+  content: { flex: 1, justifyContent: 'center', padding: 24 },
   header: { alignItems: 'center', marginBottom: 40 },
-  emoji: { fontSize: 48, marginBottom: 16 },
-  title: { ...TYPOGRAPHY.h2, color: COLORS.white },
-  subtitle: { ...TYPOGRAPHY.body2, color: COLORS.silver, marginTop: 8, textAlign: 'center' },
-  errorBox: { backgroundColor: 'rgba(255,23,68,0.1)', borderRadius: 12, padding: 12, marginBottom: 16, borderWidth: 1, borderColor: COLORS.red },
+  emoji: { fontSize: 30, marginBottom: 20 },
+  title: {
+    ...TYPOGRAPHY.h2,
+    color: '#F0F2F4',
+    fontSize: 25,
+    lineHeight: 32,
+    fontWeight: '500',
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    ...TYPOGRAPHY.body2,
+    marginTop: 8,
+    textAlign: 'center',
+    fontSize: 12,
+    lineHeight: 21,
+    color: '#8997A3',
+  },
+  errorBox: {
+    backgroundColor: 'rgba(255,23,68,0.1)',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: COLORS.red,
+  },
   errorText: { ...TYPOGRAPHY.body3, color: COLORS.red, textAlign: 'center' },
   backLink: { marginTop: 20, padding: 10, alignSelf: 'center' },
   backLinkText: { ...TYPOGRAPHY.body3, color: COLORS.primary, fontWeight: '700' },

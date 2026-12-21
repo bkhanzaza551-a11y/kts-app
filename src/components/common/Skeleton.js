@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View } from '../../theme/native';
 
 export const Skeleton = ({ width, height, borderRadius = 8, style }) => {
   const opacity = useRef(new Animated.Value(0.3)).current;

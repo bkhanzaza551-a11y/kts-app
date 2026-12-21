@@ -1,10 +1,11 @@
+import { PageIntro } from '../../components/common/PageIntro';
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity } from 'react-native';
-import { COLORS } from '../../theme/colors';
+import { View, Text, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity } from '../../theme/native';
+import { COLORS } from '../../theme/darkTheme';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { SPACING, RADIUS } from '../../theme/spacing';
 import { Card } from '../../components/common/Card';
-import { EmptyState } from '../../components/common/EmptyState';
+import Icon from '../../theme/Icon';
 import { formatDate } from '../../utils/formatters';
 import { useCurrency } from '../../context/CurrencyContext';
 import client from '../../api/client';
@@ -73,7 +74,13 @@ export const PaymentHistoryScreen = () => {
       data={transactions}
       keyExtractor={(item, i) => String(item.id || i)}
       renderItem={renderItem}
-      ListEmptyComponent={<EmptyState icon="💳" title="No Payments" message="Your payment history will appear here" />}
+      ListHeaderComponent={<PageIntro eyebrow="BILLING & RECORDS" title="Payment activity" description="A clear record of your payments, amounts and status." icon="receipt" />}
+      ListEmptyComponent={<View style={styles.emptyPanel}>
+        <View style={styles.emptyIcon}><Icon name="receipt" size={24} color="#CDB16C" /></View>
+        <Text style={styles.emptyTitle}>No transactions yet</Text>
+        <Text style={styles.emptyDescription}>Your payment records will appear here.</Text>
+        <View style={styles.emptyFooter}><Icon name="gesture-swipe-down" size={15} color="#6F7B85" /><Text style={styles.emptyHint}>Pull down to refresh</Text></View>
+      </View>}
       contentContainerStyle={styles.list}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={COLORS.gold} />}
     />
@@ -81,19 +88,106 @@ export const PaymentHistoryScreen = () => {
 };
 
 const styles = StyleSheet.create({
+  intro: { marginBottom: 26, paddingTop: 8 },
+  eyebrow: { color: COLORS.gold, fontSize: 10, letterSpacing: 1.2, marginBottom: 12 },
+  introTitle: { color: COLORS.white, fontSize: 24, lineHeight: 31, fontWeight: '600' },
+  introSubtitle: { color: COLORS.grey, fontSize: 12, lineHeight: 20, marginTop: 8 },
   container: { flex: 1, backgroundColor: COLORS.black },
-  list: { padding: SPACING.screen, paddingBottom: 40 },
-  card: { marginBottom: SPACING.md },
+  list: {
+    padding: 20,
+    paddingBottom: 132,
+    flexGrow: 1,
+  },
+  card: {
+    borderColor: '#283038',
+    shadowOpacity: 0,
+    elevation: 0,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#29313A',
+    borderRadius: 0,
+    padding: 0,
+    paddingVertical: 18,
+    marginBottom: 0,
+  },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  name: { ...TYPOGRAPHY.body1, color: COLORS.white, fontWeight: '600' },
-  date: { ...TYPOGRAPHY.caption, color: COLORS.grey, marginTop: 4 },
-  right: { alignItems: 'flex-end' },
-  amount: { ...TYPOGRAPHY.h4, color: COLORS.white },
-  statusBadge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: RADIUS.full, marginTop: 4 },
-  statusText: { ...TYPOGRAPHY.caption, fontWeight: '600' },
-  centerState: { alignItems: 'center', justifyContent: 'center', padding: SPACING.screen },
+  name: {
+    ...TYPOGRAPHY.body1,
+    color: COLORS.white,
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  date: {
+    ...TYPOGRAPHY.caption,
+    marginTop: 4,
+    fontSize: 10,
+    color: '#778692',
+  },
+  right: { marginLeft: 12, alignItems: 'flex-end' },
+  amount: {
+    ...TYPOGRAPHY.h4,
+    color: COLORS.white,
+    fontSize: 18,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
+  },
+  statusBadge: {
+    marginTop: 8,
+    borderRadius: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  statusText: { ...TYPOGRAPHY.caption, fontSize: 9, fontWeight: '500' },
+  centerState: { alignItems: 'center', justifyContent: 'center', padding: 24 },
   stateText: { ...TYPOGRAPHY.body2, color: COLORS.grey, textAlign: 'center', marginTop: 12 },
   errorTitle: { ...TYPOGRAPHY.h4, color: COLORS.white, marginBottom: 4 },
-  retryButton: { marginTop: 20, backgroundColor: COLORS.gold, paddingHorizontal: 22, paddingVertical: 12, borderRadius: RADIUS.md },
-  retryText: { color: COLORS.black, fontWeight: '800' },
+  retryButton: {
+    marginTop: 20,
+    backgroundColor: COLORS.gold,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: RADIUS.md,
+  },
+  retryText: { color: COLORS.black, fontWeight: '600' },
+  emptyHint: {
+    fontSize: 10,
+    color: '#73818D',
+  },
+  emptyFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    marginTop: 30,
+    paddingTop: 17,
+    borderTopWidth: 0.5,
+    borderTopColor: '#29313A',
+  },
+  emptyDescription: {
+    fontSize: 12,
+    lineHeight: 21,
+    color: '#83919D',
+    marginTop: 9,
+  },
+  emptyTitle: {
+    fontSize: 17,
+    lineHeight: 23,
+    color: '#E5EBF1',
+    fontWeight: '500',
+  },
+  emptyIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#23271F',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 22,
+  },
+  emptyPanel: {
+    backgroundColor: '#13181D',
+    borderRadius: 14,
+    padding: 24,
+    marginTop: 4,
+  },
 });

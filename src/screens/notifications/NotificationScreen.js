@@ -8,10 +8,9 @@ import {
   TouchableOpacity, 
   ActivityIndicator,
   StatusBar
-} from 'react-native';
+} from '../../theme/native';
 import { useDispatch, useSelector } from 'react-redux';
-import { COLORS } from '../../theme/colors';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import Icon from '../../theme/Icon';
 import { 
   fetchNotifications, 
   fetchUnreadCount, 
@@ -19,7 +18,7 @@ import {
   markAllNotificationsAsRead 
 } from '../../store/notificationSlice';
 import { formatRelativeTime } from '../../utils/formatters';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useContentInsets } from '../../hooks/useContentInsets';
 import { triggerHaptic } from '../../utils/haptics';
 
 const TABS = [
@@ -29,12 +28,25 @@ const TABS = [
   { id: 'SYSTEM', label: 'System' },
 ];
 
+const PALETTE = {
+  background: '#0B0D10',
+  surface: '#14181C',
+  surfaceUnread: '#1A1E22',
+  border: '#272C31',
+  text: '#F2F3F4',
+  muted: '#A1A7AD',
+  subtle: '#727A83',
+  gold: '#D8B459',
+  green: '#36B889',
+  red: '#E46B71',
+};
+
 export const NotificationScreen = ({ navigation }) => {
   const dispatch = useDispatch();
   const { items = [], isLoading, unreadCount } = useSelector((s) => s.notifications);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState('ALL');
-  const insets = useSafeAreaInsets();
+  const insets = useContentInsets();
 
   const hasUnread = items.some(i => !i.is_read) || unreadCount > 0;
 
@@ -84,49 +96,43 @@ export const NotificationScreen = ({ navigation }) => {
 
     let category = 'SYSTEM';
     let icon = 'bell-outline';
-    let iconColor = '#848E9C';
+    let iconColor = PALETTE.muted;
     let badgeText = 'SYSTEM';
-    let badgeColor = '#848E9C';
-    let badgeBg = 'rgba(132, 142, 156, 0.12)';
+    let badgeColor = PALETTE.muted;
 
     if (combined.includes('win') || combined.includes('tp hit') || combined.includes('take profit')) {
       category = 'SIGNALS';
       icon = 'trending-up';
-      iconColor = '#0ECB81';
+      iconColor = PALETTE.green;
       badgeText = 'WIN';
-      badgeColor = '#0ECB81';
-      badgeBg = 'rgba(14, 203, 129, 0.15)';
+      badgeColor = PALETTE.green;
     } else if (combined.includes('loss') || combined.includes('sl hit') || combined.includes('stop loss')) {
       category = 'SIGNALS';
       icon = 'trending-down';
-      iconColor = '#F6465D';
+      iconColor = PALETTE.red;
       badgeText = 'LOSS';
-      badgeColor = '#F6465D';
-      badgeBg = 'rgba(246, 70, 93, 0.15)';
+      badgeColor = PALETTE.red;
     } else if (combined.includes('signal') || combined.includes('buy') || combined.includes('sell')) {
       category = 'SIGNALS';
       icon = 'chart-timeline-variant';
-      iconColor = '#F0B90B';
+      iconColor = PALETTE.gold;
       badgeText = 'SIGNAL';
-      badgeColor = '#F0B90B';
-      badgeBg = 'rgba(240, 185, 11, 0.15)';
+      badgeColor = PALETTE.gold;
     } else if (combined.includes('bot') || combined.includes('ea') || combined.includes('mt5')) {
       category = 'BOTS';
       icon = 'robot';
       iconColor = '#3B82F6';
       badgeText = 'MT5 BOT';
       badgeColor = '#3B82F6';
-      badgeBg = 'rgba(59, 130, 246, 0.15)';
     } else if (item.type === 'warning' || combined.includes('alert') || combined.includes('warning')) {
       category = 'SYSTEM';
       icon = 'alert-circle-outline';
       iconColor = '#FF9800';
       badgeText = 'ALERT';
       badgeColor = '#FF9800';
-      badgeBg = 'rgba(255, 152, 0, 0.15)';
     }
 
-    return { cleanTitle, category, icon, iconColor, badgeText, badgeColor, badgeBg };
+    return { cleanTitle, category, icon, iconColor, badgeText, badgeColor };
   };
 
   const filteredItems = useMemo(() => {
@@ -139,7 +145,7 @@ export const NotificationScreen = ({ navigation }) => {
 
   const renderItem = ({ item }) => {
     const isUnread = !item.is_read;
-    const { cleanTitle, icon, iconColor, badgeText, badgeColor, badgeBg } = parseNotificationMeta(item);
+    const { cleanTitle, icon, iconColor, badgeText, badgeColor } = parseNotificationMeta(item);
 
     return (
       <TouchableOpacity 
@@ -147,41 +153,22 @@ export const NotificationScreen = ({ navigation }) => {
         activeOpacity={0.72}
         onPress={() => handlePressItem(item)}
       >
-        {isUnread && <View style={styles.unreadAccentBar} />}
-
-        <View style={styles.cardHeader}>
-          <View style={styles.cardHeaderLeft}>
-            <View style={[styles.badge, { backgroundColor: badgeBg }]}>
-              <Icon name={icon} size={13} color={badgeColor} style={{ marginRight: 4 }} />
-              <Text style={[styles.badgeText, { color: badgeColor }]}>{badgeText}</Text>
-            </View>
-            <Text style={styles.cardTime}>
-              {formatRelativeTime(item.created_at)}
-            </Text>
-          </View>
-
-          {isUnread && (
-            <View style={styles.unreadIndicator}>
-              <View style={styles.unreadDot} />
-              <Text style={styles.unreadLabel}>NEW</Text>
-            </View>
-          )}
+        <View style={styles.iconTile}>
+          <Icon name={icon} size={21} color={iconColor} />
         </View>
-
-        <Text 
-          style={[styles.cardTitle, isUnread && styles.cardTitleUnread]} 
-          numberOfLines={1}
-        >
-          {cleanTitle}
-        </Text>
-        
-        <Text style={styles.cardBody} numberOfLines={2}>
-          {item.body}
-        </Text>
-        
-        <View style={styles.cardFooter}>
-          <Text style={styles.footerActionText}>View details</Text>
-          <Icon name="arrow-right" size={14} color="#848E9C" />
+        <View style={styles.cardContent}>
+          <View style={styles.cardMeta}>
+            <Text style={[styles.categoryText, { color: badgeColor }]}>{badgeText}</Text>
+            <Text style={styles.cardTime}>{formatRelativeTime(item.created_at)}</Text>
+          </View>
+          <Text style={[styles.cardTitle, isUnread && styles.cardTitleUnread]} numberOfLines={1}>
+            {cleanTitle}
+          </Text>
+          <Text style={styles.cardBody} numberOfLines={2}>{item.body}</Text>
+        </View>
+        <View style={styles.cardTrailing}>
+          {isUnread && <View style={styles.unreadDot} />}
+          <Icon name="chevron-right" size={19} color={PALETTE.subtle} />
         </View>
       </TouchableOpacity>
     );
@@ -189,9 +176,8 @@ export const NotificationScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#0B0E11" />
+      <StatusBar barStyle="light-content" backgroundColor={PALETTE.background} />
       
-      {/* Sleek Top Navigation Bar */}
       <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
         <View style={styles.topBarRow}>
           <TouchableOpacity 
@@ -200,7 +186,7 @@ export const NotificationScreen = ({ navigation }) => {
             activeOpacity={0.7}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Icon name="chevron-left" size={26} color="#FFFFFF" />
+            <Icon name="arrow-left" size={23} color={PALETTE.text} />
           </TouchableOpacity>
 
           <View style={styles.titleContainer}>
@@ -218,15 +204,14 @@ export const NotificationScreen = ({ navigation }) => {
               onPress={handleMarkAllRead}
               activeOpacity={0.7}
             >
-              <Icon name="check-all" size={16} color="#F0B90B" style={{ marginRight: 3 }} />
-              <Text style={styles.markAllText}>Mark read</Text>
+              <Icon name="check-all" size={17} color={PALETTE.gold} style={styles.markAllIcon} />
+              <Text style={styles.markAllText}>Mark all read</Text>
             </TouchableOpacity>
           ) : (
             <View style={styles.emptyHeaderSpacer} />
           )}
         </View>
 
-        {/* Filter Category Tabs */}
         <View style={styles.tabBar}>
           {TABS.map((tab) => {
             const isActive = activeTab === tab.id;
@@ -249,10 +234,9 @@ export const NotificationScreen = ({ navigation }) => {
         </View>
       </View>
 
-      {/* Content Area */}
       {isLoading && !refreshing && items.length === 0 ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color="#F0B90B" />
+          <ActivityIndicator size="small" color={PALETTE.gold} />
           <Text style={styles.loadingText}>Fetching updates...</Text>
         </View>
       ) : (
@@ -260,20 +244,26 @@ export const NotificationScreen = ({ navigation }) => {
           data={filteredItems}
           keyExtractor={(item, index) => String(item.id || `notification-${index}`)}
           contentContainerStyle={styles.listContent}
+          ListHeaderComponent={filteredItems.length > 0 ? (
+            <View style={styles.listHeader}>
+              <Text style={styles.listHeaderTitle}>Recent activity</Text>
+              <Text style={styles.listHeaderCount}>{filteredItems.length}</Text>
+            </View>
+          ) : null}
           showsVerticalScrollIndicator={false}
           renderItem={renderItem}
           refreshControl={
             <RefreshControl 
               refreshing={refreshing} 
               onRefresh={onRefresh} 
-              tintColor="#F0B90B" 
-              colors={['#F0B90B']}
+              tintColor={PALETTE.gold}
+              colors={[PALETTE.gold]}
             />
           }
           ListEmptyComponent={
             <View style={styles.centerContainer}>
               <View style={styles.emptyIconCircle}>
-                <Icon name="bell-sleep-outline" size={38} color="#474D57" />
+                <Icon name="bell-outline" size={30} color={PALETTE.muted} />
               </View>
               <Text style={styles.emptyTitle}>No Notifications</Text>
               <Text style={styles.emptySubtitle}>
@@ -292,246 +282,216 @@ export const NotificationScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0B0E11',
+    backgroundColor: PALETTE.background,
   },
-
-  // Top Bar & Header
   topBar: {
-    backgroundColor: '#12161A',
+    backgroundColor: PALETTE.background,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E2329',
-    paddingHorizontal: 16,
-    paddingBottom: 10,
+    borderBottomColor: PALETTE.border,
+    paddingHorizontal: 20,
   },
   topBarRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    height: 44,
-    marginBottom: 8,
+    height: 52,
+    marginBottom: 12,
   },
   backButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#1E2329',
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
   titleContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     flex: 1,
+    marginLeft: 8,
   },
   topBarTitle: {
-    fontSize: 18,
+    fontSize: 22,
     fontWeight: '700',
-    color: '#EAECEF',
-    letterSpacing: 0.3,
+    color: PALETTE.text,
+    letterSpacing: -0.4,
   },
   countBadge: {
-    backgroundColor: '#F0B90B',
-    borderRadius: 10,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    marginLeft: 6,
+    backgroundColor: PALETTE.gold,
+    borderRadius: 11,
+    minWidth: 21,
+    height: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 5,
+    marginLeft: 8,
   },
   countBadgeText: {
     fontSize: 11,
-    fontWeight: '800',
-    color: '#0B0E11',
+    fontWeight: '700',
+    color: PALETTE.background,
   },
   markAllButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(240, 185, 11, 0.1)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(240, 185, 11, 0.25)',
+    minHeight: 40,
+    paddingLeft: 8,
   },
+  markAllIcon: { marginRight: 4 },
   markAllText: {
     fontSize: 12,
-    fontWeight: '700',
-    color: '#F0B90B',
+    fontWeight: '600',
+    color: PALETTE.gold,
   },
-  emptyHeaderSpacer: {
-    width: 36,
-  },
-
-  // Category Tabs
+  emptyHeaderSpacer: { width: 40 },
   tabBar: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 4,
+    justifyContent: 'space-between',
   },
   tabButton: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 14,
-    backgroundColor: '#181A20',
-    borderWidth: 1,
-    borderColor: '#262930',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 45,
+    paddingHorizontal: 6,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
   },
   tabButtonActive: {
-    backgroundColor: '#262930',
-    borderColor: '#F0B90B',
+    borderBottomColor: PALETTE.gold,
   },
   tabLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#848E9C',
+    fontSize: 13,
+    fontWeight: '500',
+    color: PALETTE.muted,
   },
   tabLabelActive: {
-    color: '#F0B90B',
-    fontWeight: '700',
+    color: PALETTE.text,
+    fontWeight: '600',
   },
-
-  // List & Cards
   listContent: {
-    padding: 16,
+    paddingHorizontal: 20,
     paddingBottom: 40,
+    flexGrow: 1,
   },
-  card: {
-    backgroundColor: '#12161A',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#1E2329',
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  cardUnread: {
-    backgroundColor: '#151A21',
-    borderColor: '#2B313A',
-  },
-  unreadAccentBar: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 3,
-    backgroundColor: '#F0B90B',
-  },
-  cardHeader: {
+  listHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
-    paddingLeft: 4,
+    paddingTop: 22,
+    paddingBottom: 13,
   },
-  cardHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: '800',
+  listHeaderTitle: {
+    color: PALETTE.muted,
+    fontSize: 12,
+    fontWeight: '600',
     letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  listHeaderCount: {
+    color: PALETTE.subtle,
+    fontSize: 12,
+  },
+  card: {
+    flexDirection: 'row',
+    backgroundColor: PALETTE.surface,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 15,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: PALETTE.border,
+  },
+  cardUnread: {
+    backgroundColor: PALETTE.surfaceUnread,
+    borderColor: '#373633',
+  },
+  iconTile: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#22272B',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  cardContent: {
+    flex: 1,
+    minWidth: 0,
+  },
+  cardMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 5,
+  },
+  categoryText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+    marginRight: 8,
   },
   cardTime: {
     fontSize: 11,
-    color: '#5E6673',
-    fontWeight: '500',
-  },
-  unreadIndicator: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(240, 185, 11, 0.12)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
+    color: PALETTE.subtle,
   },
   unreadDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#F0B90B',
-    marginRight: 4,
-  },
-  unreadLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#F0B90B',
-    letterSpacing: 0.5,
+    backgroundColor: PALETTE.gold,
+    marginBottom: 15,
   },
   cardTitle: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#B7BDC6',
-    marginBottom: 4,
-    paddingLeft: 4,
+    fontWeight: '500',
+    color: '#D2D6D9',
+    marginBottom: 3,
   },
   cardTitleUnread: {
-    color: '#EAECEF',
-    fontWeight: '700',
+    color: PALETTE.text,
+    fontWeight: '600',
   },
   cardBody: {
-    fontSize: 13,
-    color: '#717A87',
-    lineHeight: 18,
-    marginBottom: 10,
-    paddingLeft: 4,
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#181C22',
-  },
-  footerActionText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#848E9C',
-    marginRight: 4,
+    color: PALETTE.muted,
+    lineHeight: 17,
   },
-
-  // Empty & Loading States
+  cardTrailing: {
+    width: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 9,
+  },
   centerContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 32,
-    paddingVertical: 80,
+    paddingVertical: 64,
   },
   loadingText: {
     fontSize: 13,
-    color: '#848E9C',
+    color: PALETTE.muted,
     marginTop: 12,
   },
   emptyIconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: '#14181F',
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: PALETTE.surface,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#1E2329',
+    borderColor: PALETTE.border,
   },
   emptyTitle: {
     fontSize: 16,
-    fontWeight: '700',
-    color: '#EAECEF',
+    fontWeight: '600',
+    color: PALETTE.text,
     marginBottom: 6,
   },
   emptySubtitle: {
     fontSize: 13,
-    color: '#848E9C',
+    color: PALETTE.muted,
     textAlign: 'center',
     lineHeight: 19,
   },

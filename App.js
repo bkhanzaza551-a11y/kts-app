@@ -1,5 +1,6 @@
+import { ThemeProvider, useAppTheme } from './src/context/ThemeContext';
 import React, { useEffect } from 'react';
-import { StatusBar } from 'react-native';
+import { StatusBar, View } from './src/theme/native';
 import { Provider, useDispatch } from 'react-redux';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -13,12 +14,14 @@ import { ErrorBoundary } from './src/components/common/ErrorBoundary';
 
 const AppContent = () => {
   const dispatch = useDispatch();
+  const { ready } = useAppTheme();
 
   useEffect(() => {
     setLogoutCallback(() => dispatch(logout()));
     return () => setLogoutCallback(null);
   }, [dispatch]);
 
+  if (!ready) return <View style={{flex:1,backgroundColor:'#0B0D10'}} />;
   return (
     <>
       <StatusBar barStyle="light-content" backgroundColor={COLORS.black} />
@@ -33,9 +36,11 @@ const App = () => {
       <SafeAreaProvider>
         <GestureHandlerRootView style={{ flex: 1 }}>
           <Provider store={store}>
+            <ThemeProvider>
             <CurrencyProvider>
               <AppContent />
             </CurrencyProvider>
+            </ThemeProvider>
           </Provider>
         </GestureHandlerRootView>
       </SafeAreaProvider>

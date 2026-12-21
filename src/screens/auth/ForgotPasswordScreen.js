@@ -1,9 +1,9 @@
 ﻿import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, TouchableOpacity, Animated, Easing, ImageBackground } from 'react-native';
-import { COLORS } from '../../theme/colors';
+import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, TouchableOpacity, Animated, Easing } from '../../theme/native';
+import { COLORS } from '../../theme/darkTheme';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import Icon from '../../theme/Icon';
 import { validateEmail } from '../../utils/validators';
 import { triggerHaptic } from '../../utils/haptics';
 import { authApi } from '../../api/auth';
@@ -47,7 +47,7 @@ export const ForgotPasswordScreen = ({ navigation }) => {
   };
 
   return (
-    <ImageBackground source={require('../../../assets/images/login_bg.png')} style={styles.background} resizeMode="stretch">
+    <View style={styles.background}>
       <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.topNav}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
@@ -102,29 +102,64 @@ export const ForgotPasswordScreen = ({ navigation }) => {
 
         </ScrollView>
       </KeyboardAvoidingView>
-    </ImageBackground>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  background: { flex: 1, backgroundColor: '#0B0E11' },
+  background: { flex: 1, backgroundColor: '#0B0D10' },
   container: { flex: 1 },
   topNav: { paddingHorizontal: 20, paddingTop: 60, paddingBottom: 10 },
-  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.05)', alignItems: 'center', justifyContent: 'center' },
-  scroll: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 60, paddingBottom: 50 },
-  
-  header: { marginBottom: 40 },
-  title: { fontSize: 32, color: COLORS.white, fontWeight: '800', marginBottom: 12 },
-  subtitle: { fontSize: 15, color: '#A0A0A0', lineHeight: 22 },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scroll: { flexGrow: 1, paddingBottom: 50, paddingTop: 32, paddingHorizontal: 24 },
+
+  header: { marginBottom: 28 },
+  title: {
+    marginBottom: 12,
+    color: '#F0F2F4',
+    fontSize: 25,
+    lineHeight: 32,
+    fontWeight: '500',
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    fontSize: 12,
+    lineHeight: 21,
+    color: '#8997A3',
+  },
 
   form: { gap: 20 },
   submitBtn: { marginTop: 10 },
 
-  errorBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(244, 67, 54, 0.1)', padding: 12, borderRadius: 8, marginBottom: 20, borderWidth: 1, borderColor: 'rgba(244, 67, 54, 0.3)' },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(244, 67, 54, 0.1)',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(244, 67, 54, 0.3)',
+  },
   errorText: { color: COLORS.error, fontSize: 13, marginLeft: 8, flex: 1 },
 
-  successBox: { alignItems: 'center', backgroundColor: '#12161A', padding: 30, borderRadius: 20, borderWidth: 1, borderColor: '#1E2329' },
-  successTitle: { fontSize: 22, color: COLORS.white, fontWeight: '800', marginBottom: 12 },
+  successBox: {
+    alignItems: 'center',
+    backgroundColor: '#15191D',
+    borderColor: '#283038',
+    borderWidth: 1,
+    borderRadius: 18,
+    shadowOpacity: 0,
+    elevation: 0,
+    padding: 22,
+  },
+  successTitle: { color: COLORS.white, marginBottom: 12, fontSize: 20, fontWeight: '600' },
   successText: { fontSize: 15, color: '#A0A0A0', textAlign: 'center', lineHeight: 22 },
 });
-

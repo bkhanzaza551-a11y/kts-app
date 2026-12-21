@@ -8,15 +8,17 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
+  Keyboard,
   ActivityIndicator,
   RefreshControl,
   Alert,
   Image,
   Linking,
-} from 'react-native';
+} from '../../theme/native';
 import { useDispatch, useSelector } from 'react-redux';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { ChatAvatar } from '../../components/common/ChatAvatar';
+import { useContentInsets } from '../../hooks/useContentInsets';
+import Icon from '../../theme/Icon';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { sendSupportMessage, loadSupportMessages } from '../../store/supportChatSlice';
 
@@ -31,10 +33,10 @@ const resolveAttachmentUrl = (attachment) => {
 };
 
 const COLORS = {
-  bg: '#080A0C',
+  bg: '#0B0D10',
   card: '#101317',
   gold: '#D4A843',
-  text: '#FFFFFF',
+  text: '#F0F2F4',
   muted: '#8A939E',
   border: '#1A1E24',
   userBg: '#D4A843',
@@ -43,15 +45,22 @@ const COLORS = {
 };
 
 export default function SupportChatScreen({ navigation, route }) {
-  const insets = useSafeAreaInsets();
+  const insets = useContentInsets();
   const [input, setInput] = useState('');
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => { shown.remove(); hidden.remove(); };
+  }, []);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
   const flatListRef = useRef(null);
   const pollRef = useRef(null);
   const dispatch = useDispatch();
 
-  const { messages, loading, sending, ticketId, error } = useSelector((s) => s.supportChat);
+  const { user } = useSelector(s => s.auth);
+  const { messages, loading, sending, ticketId, error, currentTicket } = useSelector((s) => s.supportChat);
   const { ticketId: routeTicketId } = route.params || {};
 
   const currentTicketId = routeTicketId || ticketId;
@@ -119,18 +128,21 @@ export default function SupportChatScreen({ navigation, route }) {
   };
 
   const renderMessage = ({ item }) => {
-    const isUser = item.sender === 'user' || item.user_id;
-    const isSystem = item.is_system;
+    const isSystem = Boolean(item.is_system);
+    const ownerId = user?.id || currentTicket?.user_id;
+    const isUser = !isSystem && (item.sender === 'user' || (!item.sender && ownerId != null && String(item.user_id) === String(ownerId)));
     const hasAttachment = item.attachment;
     const attachmentUrl = resolveAttachmentUrl(hasAttachment);
 
     return (
       <View style={[styles.messageRow, isUser ? styles.userRow : styles.supportRow]}>
+        {!isUser && <Image source={require('../../../assets/kts-app-icon.png')} style={styles.messageAvatar} accessibilityLabel="KTS support" />}
         <View style={[
           styles.messageBubble,
           isUser ? styles.userBubble : styles.supportBubble,
           isSystem && styles.autoBubble,
         ]}>
+          {!isSystem && <Text style={[styles.senderLabel, isUser && styles.userSenderLabel]}>{isUser ? 'You' : isSystem ? 'KTS assistant' : 'KTS Support'}</Text>}
           {isSystem && (
             <View style={styles.autoBadge}>
               <Icon name="robot-outline" size={12} color={COLORS.gold} />
@@ -165,6 +177,7 @@ export default function SupportChatScreen({ navigation, route }) {
             {item.created_at ? new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
           </Text>
         </View>
+        {isUser && <ChatAvatar name={user?.name || 'You'} avatar={user?.avatar} size={22} />}
       </View>
     );
   };
@@ -180,15 +193,17 @@ export default function SupportChatScreen({ navigation, route }) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Icon name="arrow-left" size={22} color={COLORS.text} />
         </TouchableOpacity>
+        <Image source={require('../../../assets/kts-app-icon.png')} style={styles.headerLogo} />
         <View style={styles.headerInfo}>
-          <Text style={styles.headerTitle}>Support Team</Text>
+          <Text style={styles.headerTitle}>KTS Support</Text>
           <Text style={styles.headerSubtitle}>
             {sending ? 'Sending...' : 'Replies refresh automatically'}
           </Text>
         </View>
-        <View style={[styles.statusDot, { backgroundColor: COLORS.gold }]} />
+<View style={styles.privateBadge}><Icon name="shield-check-outline" size={17} color={COLORS.gold} /></View>
       </View>
 
+      <View style={styles.conversationInfo}><Icon name="headset" size={14} color={COLORS.gold} /><Text style={styles.conversationInfoText}>{currentTicketId ? 'Account help · Ticket #' + currentTicketId : 'Account help & technical support'}</Text></View>
       {!currentTicketId || error ? (
         <View style={styles.errorBanner}>
           <Icon name="alert-circle-outline" size={18} color="#FF6B6B" />
@@ -214,7 +229,7 @@ export default function SupportChatScreen({ navigation, route }) {
       )}
 
       {/* Messages */}
-      {loading && !refreshing ? (
+      {loading && !refreshing && !messages.length ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={COLORS.gold} />
           <Text style={styles.loadingText}>Loading messages...</Text>
@@ -226,6 +241,7 @@ export default function SupportChatScreen({ navigation, route }) {
           renderItem={renderMessage}
           keyExtractor={(item, index) => String(item.id || `msg-${index}`)}
           contentContainerStyle={styles.messagesList}
+          ListEmptyComponent={!loading ? <View style={styles.emptyState}><Icon name="message-text-outline" size={26} color={COLORS.gold} /><Text style={styles.emptyTitle}>How can we help?</Text><Text style={styles.emptyText}>Describe your issue or attach a screenshot. Replies will appear here.</Text></View> : null}
           onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
           refreshControl={
             <RefreshControl
@@ -239,9 +255,10 @@ export default function SupportChatScreen({ navigation, route }) {
       )}
 
       {/* Input */}
-      <View style={[styles.inputContainer, { paddingBottom: insets.bottom + 8 }]}>
+      <View style={[styles.inputContainer, { paddingBottom: keyboardVisible ? 10 : insets.bottom + 102 }]}>
         <TouchableOpacity
           style={[styles.attachBtn, !currentTicketId && styles.sendBtnDisabled]}
+          accessibilityLabel="Attach a file"
           onPress={handlePickFile}
           disabled={!currentTicketId || sending}
         >
@@ -249,6 +266,8 @@ export default function SupportChatScreen({ navigation, route }) {
         </TouchableOpacity>
         <TextInput
           style={styles.input}
+          editable={Boolean(currentTicketId) && !sending}
+          accessibilityLabel="Message KTS support"
           value={input}
           onChangeText={setInput}
           placeholder="Type your message..."
@@ -258,6 +277,7 @@ export default function SupportChatScreen({ navigation, route }) {
         />
         <TouchableOpacity
           style={[styles.sendBtn, ((!input.trim() && !selectedFile) || sending || !currentTicketId) && styles.sendBtnDisabled]}
+          accessibilityLabel="Send support message"
           onPress={handleSend}
           disabled={(!input.trim() && !selectedFile) || sending || !currentTicketId}
         >
@@ -273,19 +293,48 @@ export default function SupportChatScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg },
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.bg
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
-    borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
+    "paddingHorizontal": 18,
+    "paddingVertical": 14,
+    "backgroundColor": "#101418",
+    "borderBottomWidth": 0
   },
-  backBtn: { padding: 4, marginRight: 8 },
-  headerInfo: { flex: 1 },
-  headerTitle: { color: COLORS.text, fontSize: 16, fontWeight: '700' },
-  headerSubtitle: { color: COLORS.muted, fontSize: 12 },
-  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  backBtn: {
+    padding: 4,
+    "width": 32,
+    "height": 36,
+    "alignItems": "center",
+    "justifyContent": "center",
+    "marginRight": 10
+  },
+  headerInfo: {
+    flex: 1
+  },
+  headerTitle: {
+    color: '#F0F2F4',
+    letterSpacing: 0,
+    "fontSize": 16,
+    "fontWeight": "600"
+  },
+  headerSubtitle: {
+    color: COLORS.muted,
+    "fontSize": 10,
+    "lineHeight": 16,
+    "marginTop": 3
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4
+  },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -294,43 +343,115 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     backgroundColor: 'rgba(255, 107, 107, 0.1)',
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 107, 107, 0.25)',
+    borderBottomColor: 'rgba(255, 107, 107, 0.25)'
   },
-  errorBannerText: { flex: 1, color: '#FFB4B4', fontSize: 12, lineHeight: 17 },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { color: COLORS.muted, marginTop: 10 },
-  messagesList: { padding: 12, paddingBottom: 8 },
-  messageRow: { marginBottom: 12 },
-  userRow: { alignItems: 'flex-end' },
-  supportRow: { alignItems: 'flex-start' },
-  messageBubble: { maxWidth: '80%', borderRadius: 16, padding: 12 },
-  userBubble: { backgroundColor: COLORS.userBg, borderBottomRightRadius: 4 },
-  supportBubble: { backgroundColor: COLORS.supportBg, borderBottomLeftRadius: 4 },
-  autoBubble: { backgroundColor: COLORS.autoBg, borderWidth: 1, borderColor: COLORS.gold + '40' },
+  errorBannerText: {
+    flex: 1,
+    color: '#FFB4B4',
+    fontSize: 12,
+    lineHeight: 17
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
+  loadingText: {
+    color: COLORS.muted,
+    marginTop: 10
+  },
+  messagesList: {
+    "padding": 18,
+    "paddingTop": 24,
+    "paddingBottom": 20,
+    "flexGrow": 1
+  },
+  messageRow: {
+    "flexDirection": "row",
+    "alignItems": "flex-end",
+    "gap": 7,
+    "marginBottom": 18
+  },
+  userRow: {
+    "justifyContent": "flex-end",
+    "alignItems": "flex-end"
+  },
+  supportRow: {
+    "justifyContent": "flex-start",
+    "alignItems": "flex-end"
+  },
+  messageBubble: {
+    "maxWidth": "82%",
+    "padding": 13,
+    "borderRadius": 16
+  },
+  userBubble: {
+    "backgroundColor": "#302B1E",
+    "borderWidth": 1,
+    "borderColor": "#49402A",
+    "borderBottomRightRadius": 4
+  },
+  supportBubble: {
+    "backgroundColor": "#191F25",
+    "borderBottomLeftRadius": 4
+  },
+  autoBubble: {
+    borderColor: COLORS.gold + '40',
+    backgroundColor: '#1B2127',
+    borderWidth: 0
+  },
   autoBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 4,
-    gap: 4,
+    gap: 4
   },
-  autoBadgeText: { color: COLORS.gold, fontSize: 10, fontWeight: '600' },
-  messageText: { fontSize: 14, lineHeight: 20 },
-  userText: { color: '#000' },
-  supportText: { color: COLORS.text },
-  timeText: { fontSize: 10, marginTop: 4 },
-  userTime: { color: '#0008', textAlign: 'right' },
-  supportTime: { color: COLORS.muted },
-  attachmentContainer: { marginTop: 8 },
-  attachmentImage: { width: 200, height: 150, borderRadius: 8 },
+  autoBadgeText: {
+    color: COLORS.gold,
+    fontSize: 10,
+    fontWeight: '600'
+  },
+  messageText: {
+    "fontSize": 13,
+    "lineHeight": 20
+  },
+  userText: {
+    "color": "#ECE6D7"
+  },
+  supportText: {
+    color: COLORS.text
+  },
+  timeText: {
+    "fontSize": 9,
+    "marginTop": 7
+  },
+  userTime: {
+    "color": "#B6A577",
+    "textAlign": "right"
+  },
+  supportTime: {
+    color: COLORS.muted
+  },
+  attachmentContainer: {
+    marginTop: 8
+  },
+  attachmentImage: {
+    width: 200,
+    height: 150,
+    borderRadius: 8
+  },
   fileAttachment: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.1)',
     padding: 8,
     borderRadius: 8,
-    gap: 6,
+    gap: 6
   },
-  fileName: { color: COLORS.text, fontSize: 12 },
+  fileName: {
+    color: COLORS.text,
+    fontSize: 12
+  },
   filePreview: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -339,44 +460,121 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: COLORS.border
   },
-  filePreviewContent: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
-  filePreviewText: { color: COLORS.text, fontSize: 13, flex: 1 },
+  filePreviewContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1
+  },
+  filePreviewText: {
+    color: COLORS.text,
+    fontSize: 13,
+    flex: 1
+  },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    padding: 10,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    backgroundColor: COLORS.card,
+    padding: 12,
+    "paddingHorizontal": 16,
+    "paddingTop": 12,
+    "backgroundColor": "#101418",
+    "borderTopWidth": 1,
+    "borderTopColor": "#242B32",
+    "gap": 8
   },
   attachBtn: {
-    width: 36,
-    height: 36,
     justifyContent: 'center',
     alignItems: 'center',
+    "width": 28,
+    "height": 44
   },
   input: {
     flex: 1,
-    backgroundColor: COLORS.bg,
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
     color: COLORS.text,
-    fontSize: 14,
     maxHeight: 100,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    "minHeight": 44,
+    "paddingVertical": 11,
+    "paddingHorizontal": 14,
+    "fontSize": 13,
+    "borderWidth": 1,
+    "borderColor": "#2A323A",
+    "backgroundColor": "#191F25",
+    "borderRadius": 16
   },
   sendBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: COLORS.gold,
     justifyContent: 'center',
     alignItems: 'center',
-    marginLeft: 8,
+    "width": 44,
+    "height": 44,
+    "borderRadius": 14,
+    "marginLeft": 0,
+    "backgroundColor": "#D8B459"
   },
-  sendBtnDisabled: { opacity: 0.5 },
+  sendBtnDisabled: {
+    opacity: 0.5
+  },
+  headerLogo: {
+    "width": 38,
+    "height": 38,
+    "borderRadius": 11,
+    "marginRight": 12
+  },
+  privateBadge: {
+    "width": 32,
+    "height": 32,
+    "borderRadius": 10,
+    "backgroundColor": "#24231C",
+    "alignItems": "center",
+    "justifyContent": "center"
+  },
+  conversationInfo: {
+    "flexDirection": "row",
+    "alignItems": "center",
+    "gap": 7,
+    "paddingHorizontal": 22,
+    "paddingVertical": 10,
+    "borderBottomWidth": 1,
+    "borderBottomColor": "#20262B"
+  },
+  conversationInfoText: {
+    "fontSize": 10,
+    "color": "#8A959F"
+  },
+  messageAvatar: {
+    "width": 22,
+    "height": 22,
+    "borderRadius": 11,
+    "marginBottom": 3
+  },
+  senderLabel: {
+    "fontSize": 10,
+    "fontWeight": "600",
+    "color": "#D2B367",
+    "marginBottom": 5
+  },
+  userSenderLabel: {
+    "color": "#C8B376"
+  },
+  emptyState: {
+    "flex": 1,
+    "justifyContent": "center",
+    "alignItems": "center",
+    "paddingHorizontal": 32,
+    "paddingVertical": 40
+  },
+  emptyTitle: {
+    "fontSize": 18,
+    "color": "#E9EDF0",
+    "fontWeight": "500",
+    "marginTop": 14
+  },
+  emptyText: {
+    "fontSize": 12,
+    "lineHeight": 20,
+    "color": "#8A959F",
+    "textAlign": "center",
+    "marginTop": 8
+  }
 });

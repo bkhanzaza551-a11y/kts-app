@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { COLORS } from '../../theme/colors';
+import Icon from '../../theme/Icon';
+import { View, Text, StyleSheet } from '../../theme/native';
+import { COLORS } from '../../theme/darkTheme';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { SPACING, RADIUS } from '../../theme/spacing';
 import { Button } from '../../components/common/Button';
@@ -10,7 +11,7 @@ export const PaymentSuccessScreen = ({ navigation }) => {
     <View style={styles.container}>
       <View style={styles.content}>
         <View style={styles.checkCircle}>
-          <Text style={styles.checkmark}>!</Text>
+          <Icon name="information-outline" size={28} color={COLORS.gold} />
         </View>
         <Text style={styles.title}>Payment Not Verified</Text>
         <Text style={styles.subtitle}>No payment has been charged. Secure checkout is temporarily unavailable.</Text>
@@ -27,11 +28,50 @@ export const PaymentSuccessScreen = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.black },
-  content: { flex: 1, padding: SPACING.screen, justifyContent: 'center', alignItems: 'center' },
-  checkCircle: { width: 100, height: 100, borderRadius: 50, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.xxl },
-  checkmark: { fontSize: 48, color: COLORS.white, fontWeight: '700' },
-  title: { ...TYPOGRAPHY.h2, color: COLORS.white, marginBottom: 8 },
-  subtitle: { ...TYPOGRAPHY.body2, color: COLORS.silver, marginBottom: SPACING.xxxl },
-  receiptCard: { width: '100%', backgroundColor: COLORS.darkCard, borderRadius: RADIUS.lg, padding: SPACING.xl, marginBottom: SPACING.xxl, borderWidth: 1, borderColor: COLORS.darkBorder },
+  content: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    paddingBottom: 132,
+  },
+  checkCircle: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: SPACING.xxl,
+    backgroundColor: '#29251B',
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+  },
+  checkmark: { fontWeight: '700', fontSize: 30, color: '#36B889' },
+  title: {
+    ...TYPOGRAPHY.h2,
+    marginBottom: 8,
+    color: '#F0F2F4',
+    fontSize: 22,
+    lineHeight: 29,
+    fontWeight: '600',
+    letterSpacing: -0.4,
+  },
+  subtitle: {
+    ...TYPOGRAPHY.body2,
+    color: COLORS.silver,
+    marginBottom: SPACING.xxxl,
+    fontSize: 12,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  receiptCard: {
+    width: '100%',
+    marginBottom: SPACING.xxl,
+    borderColor: '#283038',
+    backgroundColor: '#14191E',
+    borderWidth: 0,
+    borderRadius: 14,
+    shadowOpacity: 0,
+    elevation: 0,
+    padding: 20,
+  },
   receiptLabel: { ...TYPOGRAPHY.body2, color: COLORS.silver, textAlign: 'center', lineHeight: 22 },
 });

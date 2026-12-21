@@ -1,5 +1,5 @@
 ﻿import React from 'react';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createNativeStackNavigator } from '../theme/navigation';
 import { HomeScreen } from '../screens/home/HomeScreen';
 import { MarketDetailScreen } from '../screens/home/MarketDetailScreen';
 import { NotificationScreen } from '../screens/notifications/NotificationScreen';

@@ -1,25 +1,27 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Image, ActivityIndicator, RefreshControl } from 'react-native';
+import React, { useCallback, useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Image, ActivityIndicator, RefreshControl } from '../../theme/native';
+import { useFocusEffect } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import Icon from '../../theme/Icon';
 import { logout, loadProfile, accountDeleted } from '../../store/authSlice';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useContentInsets } from '../../hooks/useContentInsets';
 import { authApi } from '../../api/auth';
 import { RiskDisclaimer } from '../../components/common/RiskDisclaimer';
 import { CurrencySwitcher } from '../../components/common/CurrencySwitcher';
 import { triggerHaptic } from '../../utils/haptics';
 import { storage } from '../../utils/storage';
+import { referralApi } from '../../api/referrals';
 
 const COLORS = {
-  bg: '#080A0C',
-  card: '#101418',
+  bg: '#0B0D10',
+  card: '#15191D',
   cardSecondary: '#14181E',
-  border: '#1E242C',
-  gold: '#FFD700',
-  goldMuted: 'rgba(255, 215, 0, 0.1)',
-  white: '#FFFFFF',
-  grey: '#94A3B8',
-  greyDark: '#64748B',
+  border: '#283038',
+  gold: '#D8B459',
+  goldMuted: 'rgba(216,180,89, 0.1)',
+  white: '#F0F2F4',
+  grey: '#87939D',
+  greyDark: '#74818C',
   red: '#EF4444',
   green: '#10B981',
 };
@@ -27,19 +29,44 @@ const COLORS = {
 export const ProfileScreen = ({ navigation }) => {
   const dispatch = useDispatch();
   const { user } = useSelector(s => s.auth);
-  const insets = useSafeAreaInsets();
+  const insets = useContentInsets();
   const [isDeleting, setIsDeleting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [partnerContext, setPartnerContext] = useState(null);
+
+  const loadPartnerContext = useCallback(async () => {
+    try {
+      const response = await referralApi.getContext();
+      setPartnerContext(response.data?.data || null);
+    } catch (_) {
+      // Keep Profile usable if the optional partner context cannot be loaded.
+      setPartnerContext(null);
+    }
+  }, []);
 
   useEffect(() => {
     dispatch(loadProfile());
   }, [dispatch]);
 
+  useFocusEffect(useCallback(() => {
+    loadPartnerContext();
+  }, [loadPartnerContext]));
+
   const onRefresh = async () => {
     setRefreshing(true);
-    await dispatch(loadProfile());
+    await Promise.all([dispatch(loadProfile()), loadPartnerContext()]);
     setRefreshing(false);
   };
+
+  const partnerStatus = partnerContext?.application_status;
+  const partnerProgramVisible = Boolean(partnerContext?.can_apply_partner || partnerStatus);
+  const partnerCta = partnerStatus === 'pending'
+    ? { title: 'Partner Application Pending', subtitle: 'Your request is under Super Admin review', icon: 'clock-outline' }
+    : partnerStatus === 'approved'
+      ? { title: 'Partner Program Approved', subtitle: 'Partner Mode will activate automatically', icon: 'check-decagram-outline' }
+      : partnerStatus === 'rejected'
+        ? { title: 'Reapply for Partner Program', subtitle: 'Review the admin note and submit again', icon: 'account-reactivate-outline' }
+        : { title: 'Apply for Partner Program', subtitle: 'Become an approved KTS referral partner', icon: 'account-multiple-plus-outline' };
 
   const displayName = user?.name?.trim() 
     ? user.name 
@@ -63,10 +90,10 @@ export const ProfileScreen = ({ navigation }) => {
       case 'info':
         return { bg: 'rgba(6, 182, 212, 0.12)', border: 'rgba(6, 182, 212, 0.3)', text: '#06B6D4', icon: 'lightning-bolt' };
       case 'secondary':
-        return { bg: 'rgba(148, 163, 184, 0.12)', border: 'rgba(148, 163, 184, 0.3)', text: '#94A3B8', icon: 'account-badge' };
+        return { bg: 'rgba(148, 163, 184, 0.12)', border: 'rgba(148, 163, 184, 0.3)', text: '#87939D', icon: 'account-badge' };
       case 'warning':
       default:
-        return { bg: 'rgba(255, 215, 0, 0.1)', border: 'rgba(255, 215, 0, 0.25)', text: '#FFD700', icon: 'crown' };
+        return { bg: 'rgba(216,180,89, 0.1)', border: 'rgba(216,180,89, 0.25)', text: '#D8B459', icon: 'crown' };
     }
   };
 
@@ -127,7 +154,7 @@ export const ProfileScreen = ({ navigation }) => {
           label: 'Edit Profile Details', 
           subtitle: 'Name, phone & location settings',
           screen: 'EditProfile', 
-          color: '#FFD700' 
+          color: '#D8B459'
         },
         { 
           icon: 'lock-reset', 
@@ -180,7 +207,7 @@ export const ProfileScreen = ({ navigation }) => {
           subtitle: 'Data protection & compliance',
           screen: 'Legal', 
           params: { slug: 'privacy-policy' }, 
-          color: '#94A3B8' 
+          color: '#87939D'
         },
         { 
           icon: 'file-document-outline', 
@@ -188,11 +215,16 @@ export const ProfileScreen = ({ navigation }) => {
           subtitle: 'User agreement & trading risk rules',
           screen: 'Legal', 
           params: { slug: 'terms-conditions' }, 
-          color: '#94A3B8' 
+          color: '#87939D'
         },
       ]
     }
   ];
+
+  const detailSections = sections.map(section => ({
+    ...section,
+    items: section.items.filter(item => !['EditProfile', 'ChangePassword'].includes(item.screen)),
+  })).filter(section => section.items.length);
 
   const handleNav = (item) => {
     triggerHaptic('light');
@@ -219,9 +251,9 @@ export const ProfileScreen = ({ navigation }) => {
       </View>
 
       <ScrollView 
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 115 }]}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FFD700" colors={['#FFD700']} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#D8B459" colors={['#D8B459']} />}
       >
         {/* User Hero Card */}
         <View style={styles.profileCard}>
@@ -242,6 +274,7 @@ export const ProfileScreen = ({ navigation }) => {
           </View>
 
           <View style={styles.userInfo}>
+            <Text style={styles.accountEyebrow}>PERSONAL ACCOUNT</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Text style={styles.userName} numberOfLines={1}>{displayName}</Text>
               {isVerifiedUser && (
@@ -270,8 +303,33 @@ export const ProfileScreen = ({ navigation }) => {
           </View>
         </View>
 
+        <View style={styles.profileActions}>
+          <TouchableOpacity style={styles.profileAction} onPress={() => handleNav({ screen: 'EditProfile' })}><Icon name="account-edit-outline" size={17} color="#CDB16C" /><Text style={styles.profileActionText}>Edit profile</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.profileAction} onPress={() => handleNav({ screen: 'ChangePassword' })}><Icon name="shield-lock-outline" size={17} color="#A5AFB8" /><Text style={styles.profileActionText}>Security</Text></TouchableOpacity>
+        </View>
+
+        {partnerProgramVisible && (
+          <TouchableOpacity
+            style={styles.partnerCard}
+            activeOpacity={0.82}
+            onPress={() => {
+              triggerHaptic('light');
+              navigation.navigate('PartnerApplication');
+            }}
+          >
+            <View style={styles.partnerIcon}>
+              <Icon name={partnerCta.icon} size={25} color={COLORS.gold} />
+            </View>
+            <View style={styles.partnerTextContainer}>
+              <Text style={styles.partnerTitle}>{partnerCta.title}</Text>
+              <Text style={styles.partnerSubtitle}>{partnerCta.subtitle}</Text>
+            </View>
+            <Icon name="chevron-right" size={23} color={COLORS.gold} />
+          </TouchableOpacity>
+        )}
+
         {/* Menu Sections */}
-        {sections.map((section, sIndex) => (
+        {detailSections.map((section, sIndex) => (
           <View key={sIndex} style={styles.sectionWrapper}>
             <Text style={styles.sectionHeader}>{section.title}</Text>
             <View style={styles.cardGroup}>
@@ -285,8 +343,8 @@ export const ProfileScreen = ({ navigation }) => {
                   activeOpacity={0.7}
                   onPress={() => handleNav(item)}
                 >
-                  <View style={[styles.iconWrapper, { backgroundColor: item.color + '15', borderColor: item.color + '30' }]}>
-                    <Icon name={item.icon} size={20} color={item.color} />
+                  <View style={[styles.iconWrapper, { backgroundColor: 'transparent', borderColor: 'transparent' }]}>
+                    <Icon name={item.icon} size={20} color="#A9B0B7" />
                   </View>
                   <View style={styles.menuTextContainer}>
                     <Text style={styles.menuLabel}>{item.label}</Text>
@@ -325,7 +383,7 @@ export const ProfileScreen = ({ navigation }) => {
         </TouchableOpacity>
 
         {/* Version Footer */}
-        <Text style={styles.versionText}>KTS Markets • Version 1.0.13</Text>
+        <Text style={styles.versionText}>KTS Markets • Version 1.0.20</Text>
 
         {/* Risk Disclaimer */}
         <RiskDisclaimer compact style={{ marginTop: 16 }} />
@@ -335,59 +393,91 @@ export const ProfileScreen = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: { 
-    flex: 1, 
-    backgroundColor: COLORS.bg 
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
   },
   navHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingBottom: 12,
-    backgroundColor: '#0A0D10',
-    borderBottomWidth: 1,
     borderColor: COLORS.border,
+    backgroundColor: '#0B0D10',
+    borderBottomWidth: 0,
+    paddingBottom: 16,
   },
   backBtn: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#12161A',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
     borderColor: COLORS.border,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
   },
-  navTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: COLORS.white,
-    letterSpacing: 0.3,
-  },
+  navTitle: { fontSize: 16, fontWeight: '600', color: '#F0F2F4', letterSpacing: 0 },
   headerRight: {
     minWidth: 36,
     alignItems: 'flex-end',
   },
 
-  content: { 
-    padding: 16 
-  },
+  content: { padding: 20 },
 
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.card,
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 215, 0, 0.2)',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
     shadowRadius: 8,
-    elevation: 4,
+    borderColor: '#283038',
+    borderRadius: 18,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    padding: 4,
+    paddingVertical: 12,
+    marginBottom: 20,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  partnerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    marginTop: -8,
+    marginBottom: 22,
+    backgroundColor: '#15191D',
+    borderColor: '#283038',
+    borderWidth: 1,
+    borderRadius: 18,
+    shadowOpacity: 0,
+    elevation: 0,
+    padding: 16,
+  },
+  partnerIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(216,180,89, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(216,180,89, 0.25)',
+    marginRight: 12,
+  },
+  partnerTextContainer: {
+    flex: 1,
+  },
+  partnerTitle: { color: COLORS.white, fontSize: 15, marginBottom: 3, fontWeight: '600' },
+  partnerSubtitle: {
+    color: COLORS.grey,
+    fontSize: 11,
+    lineHeight: 16,
   },
   avatarContainer: {
     position: 'relative',
@@ -400,81 +490,80 @@ const styles = StyleSheet.create({
     right: -3,
     bottom: -3,
     borderRadius: 36,
-    backgroundColor: 'rgba(255, 215, 0, 0.2)',
+    backgroundColor: 'transparent',
   },
-  avatar: { 
-    width: 66, 
-    height: 66, 
-    borderRadius: 33, 
-    backgroundColor: '#1C222B', 
-    alignItems: 'center', 
+  avatar: {
+    alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: COLORS.gold,
+    borderColor: '#454030',
+    backgroundColor: '#292820',
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 1,
   },
   avatarImage: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
   },
-  avatarText: { 
-    fontSize: 26, 
-    color: COLORS.gold, 
-    fontWeight: '800' 
+  avatarText: {
+    color: COLORS.gold,
+    fontWeight: '600',
+    fontSize: 22,
   },
-  verifiedBadge: { 
-    position: 'absolute', 
-    bottom: -2, 
-    right: -2, 
-    backgroundColor: '#080A0C', 
-    width: 22, 
-    height: 22, 
-    borderRadius: 11, 
-    alignItems: 'center', 
+  verifiedBadge: {
+    position: 'absolute',
+    bottom: -2,
+    right: -2,
+    backgroundColor: '#0B0D10',
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#1E242C',
+    borderColor: '#283038',
   },
   userInfo: {
     flex: 1,
   },
-  userName: { 
-    fontSize: 18, 
-    color: COLORS.white, 
-    fontWeight: '700', 
+  userName: {
+    color: COLORS.white,
     marginBottom: 3,
+    fontSize: 21,
+    lineHeight: 27,
+    fontWeight: '600',
   },
   emailRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    marginBottom: 8,
+    marginBottom: 0,
+    marginTop: 5,
   },
-  userEmail: { 
-    fontSize: 12, 
-    color: COLORS.greyDark, 
-    fontWeight: '500',
-  },
+  userEmail: { fontWeight: '500', fontSize: 11, color: '#87939D', flexShrink: 1 },
   tagsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 6,
+    marginTop: 6,
   },
   tierBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 215, 0, 0.1)',
+    backgroundColor: 'rgba(216,180,89, 0.1)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 215, 0, 0.3)',
+    borderColor: 'rgba(216,180,89, 0.3)',
     gap: 4,
   },
   tierText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '600',
     color: COLORS.gold,
     letterSpacing: 0.5,
   },
@@ -499,88 +588,89 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   sectionHeader: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.greyDark,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginBottom: 8,
     paddingHorizontal: 4,
+    fontWeight: '500',
+    textTransform: 'none',
+    letterSpacing: 0,
+    fontSize: 11,
+    color: '#7D8A95',
+    marginBottom: 11,
   },
-  cardGroup: { 
-    backgroundColor: COLORS.card, 
-    borderRadius: 16, 
-    borderWidth: 1, 
-    borderColor: COLORS.border, 
-    overflow: 'hidden' 
+  cardGroup: {
+    overflow: 'hidden',
+    borderColor: '#283038',
+    backgroundColor: '#14191E',
+    borderWidth: 0,
+    borderRadius: 14,
+    shadowOpacity: 0,
+    elevation: 0,
+    paddingHorizontal: 15,
   },
-  menuRow: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    paddingVertical: 13, 
-    paddingHorizontal: 14, 
-    backgroundColor: COLORS.card 
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'transparent',
+    paddingHorizontal: 0,
+    paddingVertical: 16,
   },
-  borderBottom: { 
-    borderBottomWidth: 1, 
-    borderBottomColor: '#181E26' 
+  borderBottom: {
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#262D34',
   },
-  iconWrapper: { 
-    width: 36, 
-    height: 36, 
-    borderRadius: 10, 
-    alignItems: 'center', 
-    justifyContent: 'center', 
-    marginRight: 12, 
-    borderWidth: 1 
+  iconWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    width: 22,
+    height: 26,
+    marginRight: 13,
   },
   menuTextContainer: {
     flex: 1,
   },
-  menuLabel: { 
-    fontSize: 14, 
-    color: COLORS.white, 
-    fontWeight: '600',
+  menuLabel: {
+    color: COLORS.white,
     marginBottom: 1,
+    fontSize: 13,
+    fontWeight: '500',
   },
   menuSubtitle: {
-    fontSize: 11,
-    color: COLORS.greyDark,
     fontWeight: '400',
+    color: '#87939D',
+    fontSize: 10,
+    lineHeight: 17,
   },
 
-  logoutBtn: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'center', 
-    backgroundColor: 'rgba(239, 68, 68, 0.08)', 
-    paddingVertical: 14, 
-    borderRadius: 14, 
-    borderWidth: 1, 
-    borderColor: 'rgba(239, 68, 68, 0.25)', 
-    gap: 8, 
+  logoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderColor: 'rgba(239, 68, 68, 0.25)',
+    gap: 8,
     marginTop: 8,
     marginBottom: 14,
+    borderWidth: 0,
+    backgroundColor: '#14191E',
+    borderRadius: 12,
   },
-  logoutText: { 
-    fontSize: 14, 
-    color: COLORS.red, 
-    fontWeight: '700' 
-  },
+  logoutText: { fontSize: 14, color: COLORS.red, fontWeight: '500' },
 
-  deleteBtn: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'center', 
-    paddingVertical: 8, 
+  deleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
     gap: 6,
     alignSelf: 'center',
     marginBottom: 8,
   },
-  deleteText: { 
-    fontSize: 12, 
-    color: '#EF4444', 
-    fontWeight: '600' 
+  deleteText: {
+    color: '#EF4444',
+    fontSize: 10,
+    fontWeight: '400',
   },
 
   versionText: {
@@ -589,5 +679,31 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontWeight: '500',
     marginTop: 4,
+  },
+  profileActionText: {
+    fontSize: 11,
+    color: '#D8E0E7',
+    fontWeight: '500',
+  },
+  profileAction: {
+    flex: 1,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: '#1A2026',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  profileActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 30,
+  },
+  accountEyebrow: {
+    color: '#CDB16C',
+    fontSize: 8,
+    letterSpacing: 1.2,
+    marginBottom: 7,
   },
 });

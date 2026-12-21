@@ -4,20 +4,20 @@ import { useDispatch, useSelector } from 'react-redux';
 import { COLORS } from '../../theme/colors';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { SPACING, RADIUS } from '../../theme/spacing';
-import { Button } from '../../components/common/Button';
-import { Input } from '../../components/common/Input';
+import { Button } from '../../components/auth/Button';
+import { Input } from '../../components/auth/Input';
 import { login, googleLogin, clearError } from '../../store/authSlice';
 import { validateEmail, validatePassword } from '../../utils/validators';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import '../../config/google';
+import { chooseGoogleAccount } from '../../services/googleAccountChooser';
 
 export const LoginScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
   const dispatch = useDispatch();
-  const { isLoading, error, isOtpPending, isSecurityCodePending, user } = useSelector(s => s.auth);
+  const { isLoading, error, isOtpPending, user } = useSelector(s => s.auth);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
@@ -30,12 +30,10 @@ export const LoginScreen = ({ navigation }) => {
   }, [fadeAnim, slideAnim]);
 
   useEffect(() => {
-    if (isSecurityCodePending) {
-      navigation.replace('SecurityCode');
-    } else if (isOtpPending) {
+    if (isOtpPending) {
       navigation.replace('OtpVerification', { email: user?.email || '' });
     }
-  }, [isOtpPending, isSecurityCodePending, navigation, user?.email]);
+  }, [isOtpPending, navigation, user?.email]);
 
   const handleLogin = () => {
     const emailErr = validateEmail(email);
@@ -47,14 +45,7 @@ export const LoginScreen = ({ navigation }) => {
 
   const handleGoogleLogin = async () => {
     try {
-      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-      const response = await GoogleSignin.signIn();
-      const idToken = response?.data?.idToken || response?.idToken;
-
-      if (!idToken) {
-        throw new Error('Google did not return a valid identity token.');
-      }
-
+      const idToken = await chooseGoogleAccount();
       dispatch(googleLogin({ id_token: idToken }));
     } catch (err) {
       if (err?.code !== '-5' && err?.code !== 'SIGN_IN_CANCELLED' && err?.code !== '12501') {

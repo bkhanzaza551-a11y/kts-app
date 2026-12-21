@@ -14,11 +14,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   Linking,
-} from 'react-native';
+} from '../../theme/native';
 import { useDispatch, useSelector } from 'react-redux';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { COLORS } from '../../theme/colors';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Icon from '../../theme/Icon';
+import { COLORS } from '../../theme/darkTheme';
+import { useContentInsets } from '../../hooks/useContentInsets';
 import client from '../../api/client';
 import { triggerHaptic } from '../../utils/haptics';
 import { setUser } from '../../store/authSlice';
@@ -39,7 +39,7 @@ export const EditProfileScreen = ({ navigation }) => {
   const { user } = useSelector((s) => s.auth);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const insets = useSafeAreaInsets();
+  const insets = useContentInsets();
 
   const [name, setName] = useState('');
   const [country, setCountry] = useState('Pakistan');
@@ -69,9 +69,9 @@ export const EditProfileScreen = ({ navigation }) => {
 
   const loadProfile = async () => {
     try {
-      const insRes = await client.get('/demo-account/instructions');
-      if (insRes.data?.data?.referral_link) {
-        setExnessLink(insRes.data.data.referral_link);
+      const insRes = await client.get('/referral/context');
+      if (insRes.data?.data?.exness_referral_link) {
+        setExnessLink(insRes.data.data.exness_referral_link);
       }
     } catch (e) {}
 
@@ -231,7 +231,7 @@ export const EditProfileScreen = ({ navigation }) => {
                 <Image source={{ uri: avatarPreviewUrl }} style={styles.avatarPreview} />
               ) : (
                 <View style={[styles.avatarPreview, styles.avatarFallback]}>
-                  <Icon name="account" size={48} color="#0B0E11" />
+                  <Icon name="account" size={48} color="#0B0D10" />
                 </View>
               )}
             </View>
@@ -239,7 +239,7 @@ export const EditProfileScreen = ({ navigation }) => {
               <Text style={styles.avatarTitle}>{selectedAvatar?.label || 'Choose your look'}</Text>
               <Text style={styles.avatarSubtitle}>Select from 44 profile avatars. Your choice appears across profile and chat.</Text>
               <TouchableOpacity style={styles.avatarChooseBtn} onPress={() => setAvatarModalVisible(true)}>
-                <Icon name="image-multiple-outline" size={18} color="#0B0E11" />
+                <Icon name="image-multiple-outline" size={18} color="#CDB16C" />
                 <Text style={styles.avatarChooseText}>Choose Avatar</Text>
               </TouchableOpacity>
             </View>
@@ -349,7 +349,7 @@ export const EditProfileScreen = ({ navigation }) => {
             Linking.openURL(exnessLink);
           }}
         >
-          <Icon name="link-variant" size={20} color="#0B0E11" />
+          <Icon name="link-variant" size={20} color="#CDB16C" />
           <Text style={styles.exnessBtnText}>Create Exness Account (Partner Link)</Text>
         </TouchableOpacity>
 
@@ -428,7 +428,7 @@ export const EditProfileScreen = ({ navigation }) => {
         </View>
 
         <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={saving} activeOpacity={0.8}>
-          {saving ? <ActivityIndicator color="#0B0E11" /> : <Text style={styles.saveBtnText}>Save Profile</Text>}
+          {saving ? <ActivityIndicator color="#0B0D10" /> : <Text style={styles.saveBtnText}>Save Profile</Text>}
         </TouchableOpacity>
       </ScrollView>
 
@@ -544,7 +544,7 @@ export const EditProfileScreen = ({ navigation }) => {
                     <Image source={item.source} style={styles.avatarGridImage} />
                     {isSelected && (
                       <View style={styles.avatarSelectedBadge}>
-                        <Icon name="check" size={14} color="#0B0E11" />
+                        <Icon name="check" size={14} color="#0B0D10" />
                       </View>
                     )}
                   </TouchableOpacity>
@@ -559,69 +559,141 @@ export const EditProfileScreen = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B0E11' },
+  container: { flex: 1, backgroundColor: '#0B0D10' },
   navbar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingBottom: 16,
-    backgroundColor: '#12161A',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E2329',
+    borderBottomColor: '#283038',
     zIndex: 10,
+    backgroundColor: '#0B0D10',
+    borderBottomWidth: 0,
+    paddingBottom: 16,
   },
   backBtn: { padding: 4 },
-  navTitle: { fontSize: 18, color: COLORS.white, fontWeight: '700' },
-  content: { padding: 16, paddingBottom: 40 },
+  navTitle: { fontSize: 16, fontWeight: '600', color: '#F0F2F4', letterSpacing: 0 },
+  content: {
+    padding: 20,
+    paddingBottom: 132,
+  },
 
   card: {
-    backgroundColor: '#12161A',
-    padding: 18,
-    borderRadius: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#1E2329',
+    borderColor: '#283038',
+    borderRadius: 18,
+    shadowOpacity: 0,
+    elevation: 0,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    padding: 0,
+    marginBottom: 30,
   },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 16, gap: 10 },
-  cardTitle: { fontSize: 16, color: COLORS.white, fontWeight: '800', marginBottom: 16, letterSpacing: 0.5 },
-  cardTitleLine: { fontSize: 15, color: COLORS.white, fontWeight: '700' },
-  avatarSection: { flexDirection: 'row', alignItems: 'center' },
-  avatarPreviewWrap: { borderRadius: 44, borderWidth: 3, borderColor: COLORS.gold, padding: 3 },
-  avatarPreview: { width: 78, height: 78, borderRadius: 39 },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#252D35',
+  },
+  cardTitle: {
+    color: COLORS.white,
+    letterSpacing: 0,
+    fontSize: 14,
+    fontWeight: '500',
+    marginBottom: 18,
+  },
+  cardTitleLine: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  avatarSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#14191E',
+    borderWidth: 0,
+    borderRadius: 14,
+    shadowOpacity: 0,
+    elevation: 0,
+    padding: 16,
+  },
+  avatarPreviewWrap: {
+    borderRadius: 44,
+    borderColor: '#454030',
+    borderWidth: 0,
+    padding: 0,
+  },
+  avatarPreview: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+  },
   avatarFallback: { backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' },
   avatarCopy: { flex: 1, marginLeft: 16 },
-  avatarTitle: { color: COLORS.white, fontSize: 16, fontWeight: '800' },
+  avatarTitle: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: '500',
+  },
   avatarSubtitle: { color: COLORS.grey, fontSize: 11, lineHeight: 16, marginTop: 4 },
-  avatarChooseBtn: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: COLORS.gold, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8, marginTop: 10 },
-  avatarChooseText: { color: '#0B0E11', fontSize: 12, fontWeight: '800' },
+  avatarChooseBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    marginTop: 10,
+    backgroundColor: '#252B31',
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 7,
+  },
+  avatarChooseText: {
+    color: '#CDB16C',
+    fontSize: 11,
+    fontWeight: '500',
+  },
 
   field: { marginBottom: 16 },
   rowFields: { flexDirection: 'row' },
-  label: { fontSize: 12, color: COLORS.grey, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
-  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  label: {
+    marginBottom: 8,
+    textTransform: 'none',
+    letterSpacing: 0,
+    fontSize: 11,
+    color: '#8D99A3',
+    fontWeight: '400',
+  },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
   sameAsPhone: { fontSize: 11, color: COLORS.gold, fontWeight: '700' },
 
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0B0E11',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#1E2329',
     paddingHorizontal: 12,
+    borderColor: '#303940',
+    backgroundColor: '#14191E',
+    borderWidth: 0,
+    borderRadius: 10,
+    minHeight: 48,
   },
   inputIcon: { marginRight: 8 },
   input: { flex: 1, paddingVertical: 12, fontSize: 14, color: COLORS.white, fontWeight: '500' },
 
   countryCodeBadge: {
     paddingVertical: 4,
-    paddingHorizontal: 8,
-    backgroundColor: 'rgba(255, 215, 0, 0.1)',
     borderRadius: 6,
     marginRight: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 215, 0, 0.25)',
+    borderColor: 'rgba(216,180,89, 0.25)',
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    paddingHorizontal: 0,
   },
   countryCodeText: {
     fontSize: 13,
@@ -632,17 +704,17 @@ const styles = StyleSheet.create({
   dropdownBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0B0E11',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#1E2329',
     paddingHorizontal: 12,
     paddingVertical: 13,
+    borderColor: '#303940',
+    minHeight: 48,
+    backgroundColor: '#14191E',
+    borderWidth: 0,
+    borderRadius: 10,
   },
   dropdownBtnText: { flex: 1, fontSize: 14, color: COLORS.white, fontWeight: '500' },
 
   exnessBtn: {
-    backgroundColor: '#FFD700',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -650,51 +722,91 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginBottom: 16,
     gap: 8,
+    backgroundColor: '#1C232A',
   },
-  exnessBtnText: { color: '#0B0E11', fontSize: 13, fontWeight: '800' },
+  exnessBtnText: {
+    fontSize: 13,
+    color: '#CDB16C',
+    fontWeight: '500',
+  },
 
   saveBtn: {
     backgroundColor: COLORS.gold,
-    paddingVertical: 16,
-    borderRadius: 14,
     alignItems: 'center',
     marginTop: 8,
+    borderRadius: 10,
+    paddingVertical: 14,
   },
-  saveBtnText: { fontSize: 15, color: '#0B0E11', fontWeight: '800', letterSpacing: 0.5 },
+  saveBtnText: { fontSize: 15, color: '#0B0D10', fontWeight: '600', letterSpacing: 0 },
 
   /* Bottom Sheet Styles */
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
   modalDismissArea: { flex: 1 },
   bottomSheet: {
-    backgroundColor: '#12161A',
+    backgroundColor: '#15191D',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '80%',
     minHeight: '50%',
     padding: 20,
   },
-  avatarSheet: { backgroundColor: '#12161A', borderTopLeftRadius: 24, borderTopRightRadius: 24, height: '72%', padding: 20 },
+  avatarSheet: {
+    backgroundColor: '#15191D',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    height: '72%',
+    padding: 20,
+  },
   avatarSheetSubtitle: { color: COLORS.grey, fontSize: 12, marginTop: 3 },
   avatarGrid: { paddingTop: 4, paddingBottom: 24 },
-  avatarGridItem: { width: '23%', aspectRatio: 1, margin: '1%', borderRadius: 14, borderWidth: 2, borderColor: '#1E2329', overflow: 'hidden' },
+  avatarGridItem: {
+    width: '23%',
+    aspectRatio: 1,
+    margin: '1%',
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: '#283038',
+    overflow: 'hidden',
+  },
   avatarGridItemSelected: { borderColor: COLORS.gold },
   avatarGridImage: { width: '100%', height: '100%' },
-  avatarSelectedBadge: { position: 'absolute', right: 4, bottom: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: COLORS.gold, alignItems: 'center', justifyContent: 'center' },
-  sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  sheetTitle: { fontSize: 18, color: COLORS.white, fontWeight: '800' },
+  avatarSelectedBadge: {
+    position: 'absolute',
+    right: 4,
+    bottom: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: COLORS.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  sheetTitle: { color: COLORS.white, fontSize: 18, fontWeight: '600' },
 
   searchWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0B0E11',
+    backgroundColor: '#0B0D10',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#1E2329',
+    borderColor: '#283038',
     paddingHorizontal: 12,
     marginBottom: 14,
   },
   searchIcon: { marginRight: 8 },
-  searchInput: { flex: 1, paddingVertical: 11, fontSize: 14, color: COLORS.white, fontWeight: '500' },
+  searchInput: {
+    flex: 1,
+    paddingVertical: 11,
+    fontSize: 14,
+    color: COLORS.white,
+    fontWeight: '500',
+  },
 
   sheetItem: {
     flexDirection: 'row',
@@ -705,10 +817,8 @@ const styles = StyleSheet.create({
     borderBottomColor: '#1A1E24',
   },
   sheetItemText: { fontSize: 15, color: COLORS.grey, fontWeight: '500' },
-  sheetItemTextActive: { color: COLORS.gold, fontWeight: '800' },
+  sheetItemTextActive: { color: COLORS.gold, fontWeight: '600' },
 
   emptySearch: { alignItems: 'center', paddingVertical: 30 },
   emptySearchText: { color: '#666', fontSize: 14, marginTop: 8 },
 });
-
-

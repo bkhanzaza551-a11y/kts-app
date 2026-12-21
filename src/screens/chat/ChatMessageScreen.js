@@ -1,13 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Keyboard, Image, Alert, Animated, Easing, Modal, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Keyboard, Image, Modal, ActivityIndicator } from '../../theme/native';
 import { useDispatch, useSelector } from 'react-redux';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { COLORS } from '../../theme/colors';
-import { TYPOGRAPHY } from '../../theme/typography';
-import { SPACING, RADIUS } from '../../theme/spacing';
+import Icon from '../../theme/Icon';
+const COLORS = { white: '#F0F2F4', gold: '#D8B459', grey: '#87939D' };
 import { fetchMessages, sendMessage, fetchStickers, addMessage } from '../../store/chatSlice';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useContentInsets } from '../../hooks/useContentInsets';
 import { triggerHaptic } from '../../utils/haptics';
+import { ChatAvatar } from '../../components/common/ChatAvatar';
 import { chatApi } from '../../api/chat';
 
 const EMOJI_GRID = [
@@ -82,8 +81,8 @@ export const ChatMessageScreen = ({ route, navigation }) => {
   const dispatch = useDispatch();
   const { messages, stickers } = useSelector(s => s.chat);
   const { user } = useSelector(s => s.auth);
-  const insets = useSafeAreaInsets();
-  
+  const insets = useContentInsets();
+
   const displayRoomTitle = (roomName === 'VIP Signals' || roomName === 'Community Chat' || !roomName) ? 'Global Chat' : roomName;
 
   const [text, setText] = useState('');
@@ -94,7 +93,6 @@ export const ChatMessageScreen = ({ route, navigation }) => {
   const cooldownTimer = useRef(null);
   const flatListRef = useRef();
   const textInputRef = useRef();
-  const cooldownAnim = useRef(new Animated.Value(1)).current;
 
   const roomMessages = (messages[roomSlug] || []).filter(
     m => !blockedUserIds.includes(String(m.user_id || m.user?.id))
@@ -150,14 +148,6 @@ export const ChatMessageScreen = ({ route, navigation }) => {
     setIsRefreshing(false);
   };
 
-  useEffect(() => {
-    if (cooldown > 0) {
-      Animated.timing(cooldownAnim, { toValue: 0, duration: cooldown * 1000, easing: Easing.linear, useNativeDriver: false }).start();
-    } else {
-      cooldownAnim.setValue(1);
-    }
-  }, [cooldown, cooldownAnim]);
-
   const startCooldown = () => {
     if (cooldownTimer.current) clearInterval(cooldownTimer.current);
     setCooldown(8);
@@ -171,6 +161,12 @@ export const ChatMessageScreen = ({ route, navigation }) => {
         return prev - 1;
       });
     }, 1000);
+  };
+
+  const stopCooldown = () => {
+    if (cooldownTimer.current) clearInterval(cooldownTimer.current);
+    cooldownTimer.current = null;
+    setCooldown(0);
   };
 
   const [selectedMsgForMod, setSelectedMsgForMod] = useState(null);
@@ -244,7 +240,7 @@ export const ChatMessageScreen = ({ route, navigation }) => {
     if (!selectedMsgForMod) return;
     const targetUserId = selectedMsgForMod.user_id || selectedMsgForMod.user?.id;
     const targetName = selectedMsgForMod.user?.name || 'User';
-    
+
     setIsBlocking(true);
     triggerHaptic('warning');
     if (targetUserId) {
@@ -291,8 +287,9 @@ export const ChatMessageScreen = ({ route, navigation }) => {
     dispatch(addMessage({ roomSlug, message: optimisticMsg }));
 
     try {
-      await dispatch(sendMessage({ roomSlug, data: { message: msgToSend, type: 'text' } })).unwrap();
+      await dispatch(sendMessage({ roomSlug, data: { message: msgToSend, type: 'text' }, tempId })).unwrap();
     } catch (e) {
+      stopCooldown();
       showToast('Failed to send. Please try again.');
     }
   };
@@ -326,8 +323,9 @@ export const ChatMessageScreen = ({ route, navigation }) => {
     dispatch(addMessage({ roomSlug, message: optimisticMsg }));
 
     try {
-      await dispatch(sendMessage({ roomSlug, data: { type: 'sticker', sticker_id: sticker.id } })).unwrap();
+      await dispatch(sendMessage({ roomSlug, data: { type: 'sticker', sticker_id: sticker.id }, tempId })).unwrap();
     } catch (e) {
+      stopCooldown();
       showToast('Failed to send sticker.');
     }
   };
@@ -350,6 +348,20 @@ export const ChatMessageScreen = ({ route, navigation }) => {
     setText(prev => prev + emoji);
   };
 
+  const openMemberProfile = (item, isMe) => {
+    const member = isMe ? user : item.user;
+    navigation.navigate('CommunityProfile', {
+      member: {
+        id: member?.id || item.user_id,
+        name: member?.name || 'User',
+        avatar: member?.avatar,
+        badge: member?.chat_badge || member?.badge,
+        is_verified: Boolean(member?.is_verified),
+      },
+      roomName: displayRoomTitle,
+    });
+  };
+
   const renderMessage = ({ item, index }) => {
     const isMe = String(item.user_id) === String(user?.id) || String(item.user?.id) === String(user?.id);
 
@@ -368,6 +380,7 @@ export const ChatMessageScreen = ({ route, navigation }) => {
         )}
 
         <View style={[styles.bubbleWrapper, isMe ? styles.wrapperMe : styles.wrapperThem]}>
+          {!isMe ? <TouchableOpacity style={styles.messageAvatar} hitSlop={8} onPress={() => openMemberProfile(item, false)} accessibilityLabel={`View ${item.user?.name || 'user'} profile`}><ChatAvatar name={item.user?.name} avatar={item.user?.avatar} size={23} /></TouchableOpacity> : null}
           <TouchableOpacity
             activeOpacity={0.85}
             onLongPress={() => handleMessageLongPress(item, isMe)}
@@ -381,7 +394,7 @@ export const ChatMessageScreen = ({ route, navigation }) => {
           >
             {!isMe && (
               <View style={styles.senderHeader}>
-                <Text style={styles.senderName}>{item.user?.name || 'User'}</Text>
+                <Text style={styles.senderName} onPress={() => openMemberProfile(item, false)}>{item.user?.name || 'User'}</Text>
                 {Boolean(item.user?.is_verified) && (
                   <Icon name="check-decagram" size={13} color="#00C853" style={styles.verifiedTick} />
                 )}
@@ -411,9 +424,10 @@ export const ChatMessageScreen = ({ route, navigation }) => {
 
             <View style={styles.timeWrapper}>
               <Text style={[styles.time, isMe && styles.timeMe]}>{formatTime(item.created_at)}</Text>
-              {isMe && <Icon name="check-all" size={14} color="#0B0E11" style={{ opacity: 0.6, marginLeft: 2 }} />}
+              {isMe && <Icon name="check-all" size={14} color="#C3B17B" style={{ marginLeft: 3 }} />}
             </View>
           </TouchableOpacity>
+          {isMe ? <TouchableOpacity style={styles.messageAvatar} hitSlop={8} onPress={() => openMemberProfile(item, true)} accessibilityLabel="View your community profile"><ChatAvatar name={user?.name} avatar={user?.avatar} size={23} /></TouchableOpacity> : null}
         </View>
       </View>
     );
@@ -422,8 +436,8 @@ export const ChatMessageScreen = ({ route, navigation }) => {
   return (
     <View style={styles.container}>
       <View style={[styles.navbar, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity 
-          style={styles.backBtn} 
+        <TouchableOpacity
+          style={styles.backBtn}
           onPress={() => {
             if (navigation.canGoBack()) {
               navigation.goBack();
@@ -435,18 +449,18 @@ export const ChatMessageScreen = ({ route, navigation }) => {
           <Icon name="arrow-left" size={24} color={COLORS.white} />
         </TouchableOpacity>
 
-        <TouchableOpacity 
+        <TouchableOpacity
           style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}
           activeOpacity={0.8}
           onPress={showCommunityGuidelines}
         >
           <View style={styles.navAvatar}>
-            <Icon name="forum" size={20} color={COLORS.gold} />
+            <Icon name="forum-outline" size={18} color={COLORS.gold} />
           </View>
 
           <View style={styles.navTitleContainer}>
-            <Text style={styles.navTitle}>{displayRoomTitle}</Text>
-            <Text style={styles.navSubtitle}>tap for community rules</Text>
+            <Text style={styles.navTitle} numberOfLines={1}>{displayRoomTitle}</Text>
+            <Text style={styles.navSubtitle}>Community room · View rules</Text>
           </View>
         </TouchableOpacity>
 
@@ -455,7 +469,11 @@ export const ChatMessageScreen = ({ route, navigation }) => {
         </TouchableOpacity>
       </View>
 
-      <KeyboardAvoidingView style={styles.keyboardView} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView
+        style={styles.keyboardView}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={0}
+      >
         <View style={styles.chatArea}>
           <FlatList
             ref={flatListRef}
@@ -515,19 +533,9 @@ export const ChatMessageScreen = ({ route, navigation }) => {
 
         {/* Input Bar — lifted above the floating bottom tab bar when keyboard is closed */}
         <View style={[styles.inputBar, { paddingBottom: isKeyboardVisible ? 8 : Math.max(insets.bottom, 10) + 70 + 16 }]}>
-          {/* Cooldown Timer Bar */}
-          {cooldown > 0 && (
-            <View style={styles.cooldownContainer}>
-              <View style={styles.cooldownBarBg}>
-                <Animated.View style={[styles.cooldownBarFill, { width: cooldownAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
-              </View>
-              <Text style={styles.cooldownText}>Wait {cooldown}s to send next message</Text>
-            </View>
-          )}
-
           {/* Emoji button */}
           <TouchableOpacity style={styles.iconBtn} onPress={toggleEmojis} disabled={cooldown > 0}>
-            <Icon name={showEmojis ? "keyboard" : "emoticon-outline"} size={26} color={cooldown > 0 ? '#444' : (showEmojis ? COLORS.gold : COLORS.grey)} />
+            <Icon name={showEmojis ? "keyboard" : "emoticon-outline"} size={22} color={cooldown > 0 ? '#444' : (showEmojis ? COLORS.gold : COLORS.grey)} />
           </TouchableOpacity>
 
           <View style={[styles.inputWrapper, cooldown > 0 && styles.inputWrapperDisabled]}>
@@ -537,8 +545,8 @@ export const ChatMessageScreen = ({ route, navigation }) => {
               value={cooldown > 0 ? '' : text}
               onChangeText={cooldown > 0 ? null : setText}
               onFocus={() => { setShowEmojis(false); setShowStickers(false); }}
-              placeholder={cooldown > 0 ? `Cooldown ${cooldown}s...` : "Message..."}
-              placeholderTextColor={cooldown > 0 ? COLORS.gold : '#666'}
+              placeholder={cooldown > 0 ? 'Please wait…' : "Message..."}
+              placeholderTextColor={cooldown > 0 ? '#8D99A3' : '#666'}
               multiline
               maxLength={1000}
               editable={cooldown === 0}
@@ -547,17 +555,23 @@ export const ChatMessageScreen = ({ route, navigation }) => {
 
           {/* Sticker button */}
           <TouchableOpacity style={styles.iconBtn} onPress={toggleStickers} disabled={cooldown > 0}>
-            <Icon name={showStickers ? "keyboard" : "sticker-emoji"} size={26} color={cooldown > 0 ? '#444' : (showStickers ? COLORS.gold : COLORS.grey)} />
+            <Icon name={showStickers ? "keyboard" : "sticker-emoji"} size={22} color={cooldown > 0 ? '#444' : (showStickers ? COLORS.gold : COLORS.grey)} />
           </TouchableOpacity>
 
           {/* Send button */}
           <TouchableOpacity
-            style={[styles.sendBtn, (cooldown > 0 || !text.trim()) && styles.sendBtnDisabled]}
+            style={[
+              styles.sendBtn,
+              cooldown > 0 ? styles.cooldownBtn : (!text.trim() && styles.sendBtnDisabled),
+            ]}
             onPress={handleSendText}
             disabled={cooldown > 0 || !text.trim()}
           >
             {cooldown > 0 ? (
-              <Text style={styles.cooldownBtnText}>{cooldown}</Text>
+              <View style={styles.cooldownBtnInner}>
+                <Icon name="timer-sand" size={13} color="#D8B459" />
+                <Text style={styles.cooldownBtnText}>{cooldown}</Text>
+              </View>
             ) : (
               <Icon name="send" size={20} color="#0B0E11" />
             )}
@@ -580,9 +594,9 @@ export const ChatMessageScreen = ({ route, navigation }) => {
         animationType="slide"
         onRequestClose={() => setModSheetVisible(false)}
       >
-        <TouchableOpacity 
-          style={styles.modalBackdrop} 
-          activeOpacity={1} 
+        <TouchableOpacity
+          style={styles.modalBackdrop}
+          activeOpacity={1}
           onPress={() => setModSheetVisible(false)}
         >
           <TouchableOpacity activeOpacity={1} style={[styles.sheetContent, { paddingBottom: Math.max(insets.bottom, 20) }]}>
@@ -805,7 +819,7 @@ export const ChatMessageScreen = ({ route, navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B0E11' },
   keyboardView: { flex: 1 },
 
@@ -934,4 +948,46 @@ const styles = StyleSheet.create({
   ruleRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 10 },
   ruleIcon: { marginRight: 8, marginTop: 1 },
   ruleText: { flex: 1, fontSize: 13, color: '#DDD', lineHeight: 18 }
+});
+
+const styles = StyleSheet.create({
+  ...baseStyles,
+  container: { flex: 1, backgroundColor: '#0B0D10' },
+  navbar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#111519', paddingBottom: 12, paddingHorizontal: 6, borderBottomWidth: 1, borderBottomColor: '#252C32' },
+  backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  navAvatar: { width: 35, height: 35, borderRadius: 11, backgroundColor: '#2D291F', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  navTitle: { color: '#F0F2F4', fontSize: 15, fontWeight: '600' },
+  navSubtitle: { color: '#83909A', fontSize: 9, marginTop: 4 },
+  navIcon: { width: 39, height: 39, alignItems: 'center', justifyContent: 'center' },
+  chatArea: { flex: 1, backgroundColor: '#0B0D10' },
+  list: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 },
+  dateHeaderContainer: { alignItems: 'center', marginVertical: 17 },
+  dateHeaderText: { color: '#8D99A3', backgroundColor: '#171C21', fontSize: 9, fontWeight: '500', paddingVertical: 5, paddingHorizontal: 11, borderRadius: 8, overflow: 'hidden' },
+  bubbleWrapper: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginBottom: 7 },
+  messageAvatar: { paddingBottom: 2 },
+  bubble: { maxWidth: '82%', paddingHorizontal: 12, paddingTop: 10, paddingBottom: 7, borderRadius: 14 },
+  bubbleThem: { backgroundColor: '#191F24', borderWidth: 1, borderColor: '#282F36' },
+  bubbleMe: { backgroundColor: '#302D23', borderWidth: 1, borderColor: '#4A4230' },
+  bubbleMeTail: { borderBottomRightRadius: 5 },
+  bubbleThemTail: { borderBottomLeftRadius: 5 },
+  senderName: { color: '#D8B459', fontSize: 11, fontWeight: '600' },
+  senderHeader: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, marginBottom: 5 },
+  messageText: { color: '#E0E5E9', fontSize: 13, lineHeight: 20 },
+  messageTextMe: { color: '#EFE7D4', fontWeight: '400' },
+  timeWrapper: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', marginTop: 5 },
+  time: { color: '#77848E', fontSize: 9 },
+  timeMe: { color: '#A49A80' },
+  inputBar: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 10, paddingTop: 10, backgroundColor: '#111519', borderTopWidth: 1, borderTopColor: '#252C32', gap: 5 },
+  iconBtn: { width: 32, height: 42, alignItems: 'center', justifyContent: 'center' },
+  inputWrapper: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#1B2126', borderRadius: 13, paddingHorizontal: 12, minHeight: 42, borderWidth: 1, borderColor: '#2B333B' },
+  textInput: { flex: 1, minHeight: 42, maxHeight: 110, color: '#F0F2F4', fontSize: 13, paddingVertical: 10 },
+  sendBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#D8B459', alignItems: 'center', justifyContent: 'center' },
+  sendBtnDisabled: { backgroundColor: '#30373D', opacity: 0.6 },
+  cooldownBtn: { backgroundColor: '#24231E', borderWidth: 1.5, borderColor: '#D8B459', opacity: 1 },
+  cooldownBtnInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2 },
+  cooldownBtnText: { color: '#D8B459', fontSize: 12, fontWeight: '800', minWidth: 10, textAlign: 'center' },
+  emojiTray: { backgroundColor: '#151B20', borderTopWidth: 1, borderTopColor: '#293139', paddingVertical: 8, paddingHorizontal: 4 },
+  stickerTray: { height: 235, backgroundColor: '#151B20', padding: 10 },
+  centerCard: { width: '100%', maxWidth: 360, backgroundColor: '#151B20', borderRadius: 18, padding: 20, borderWidth: 1, borderColor: '#293139' },
+  sheetContent: { backgroundColor: '#151B20', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20 },
 });

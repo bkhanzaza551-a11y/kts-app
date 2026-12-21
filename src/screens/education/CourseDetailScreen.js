@@ -8,30 +8,30 @@ import {
   Modal, 
   Dimensions, 
   ActivityIndicator 
-} from 'react-native';
+} from '../../theme/native';
 import { useDispatch, useSelector } from 'react-redux';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { WebView } from 'react-native-webview';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Icon from '../../theme/Icon';
+import { WebView } from '../../theme/WebView';
+import { useContentInsets } from '../../hooks/useContentInsets';
 import { fetchCourseDetail } from '../../store/educationSlice';
 import { useCurrency } from '../../context/CurrencyContext';
 
 const { width } = Dimensions.get('window');
 
 const THEME = {
-  bg: '#0B0E11',
-  card: '#181A20',
+  bg: '#0B0D10',
+  card: '#15191D',
   border: '#262D35',
-  gold: '#FCD535',
-  goldMuted: 'rgba(252, 213, 53, 0.12)',
+  gold: '#D8B459',
+  goldMuted: 'rgba(216,180,89, 0.12)',
   white: '#EAECEF',
   silver: '#B7BDC6',
   grey: '#848E9C',
-  green: '#0ECB81',
+  green: '#36B889',
   greenMuted: 'rgba(14, 203, 129, 0.12)',
   orange: '#F6A609',
   orangeMuted: 'rgba(246, 166, 9, 0.12)',
-  red: '#F6465D',
+  red: '#E46B71',
   redMuted: 'rgba(246, 70, 93, 0.12)'
 };
 
@@ -44,7 +44,7 @@ const DIFFICULTY_CONFIG = {
 
 export const CourseDetailScreen = ({ route, navigation }) => {
   const { courseId } = route.params || {};
-  const insets = useSafeAreaInsets();
+  const insets = useContentInsets();
   const dispatch = useDispatch();
   const { currentCourse: course, isLoading } = useSelector(s => s.education);
   const { formatAmount } = useCurrency();
@@ -145,7 +145,7 @@ export const CourseDetailScreen = ({ route, navigation }) => {
     return (
       <View style={[styles.container, styles.center]}>
         <ActivityIndicator size="large" color={THEME.gold} />
-        <Text style={styles.loadingText}>Loading masterclass...</Text>
+        <Text style={styles.loadingText}>Loading course...</Text>
       </View>
     );
   }
@@ -153,8 +153,9 @@ export const CourseDetailScreen = ({ route, navigation }) => {
   if (!course) {
     return (
       <View style={[styles.container, styles.center]}>
-        <Icon name="alert-circle-outline" size={48} color={THEME.grey} style={{ marginBottom: 12 }} />
-        <Text style={styles.errorTitle}>Course Not Found</Text>
+        <Icon name="alert-circle-outline" size={28} color={THEME.grey} style={{ marginBottom: 12 }} />
+        <Text style={styles.errorTitle}>Course not available</Text>
+        <Text style={styles.unavailableDescription}>Return to the academy and choose another course.</Text>
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
           <Text style={styles.backButtonText}>Back to Academy</Text>
         </TouchableOpacity>
@@ -168,7 +169,7 @@ export const CourseDetailScreen = ({ route, navigation }) => {
   return (
     <View style={styles.container}>
       <ScrollView 
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 115 }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Course Header Banner */}
@@ -207,7 +208,7 @@ export const CourseDetailScreen = ({ route, navigation }) => {
         {/* Overview Description */}
         {course.description ? (
           <View style={styles.descCard}>
-            <Text style={styles.sectionHeading}>About This Masterclass</Text>
+            <Text style={styles.sectionHeading}>Course overview</Text>
             <Text style={styles.descText}>{course.description}</Text>
           </View>
         ) : null}
@@ -215,8 +216,8 @@ export const CourseDetailScreen = ({ route, navigation }) => {
         {/* Curriculum Lessons Section */}
         <View style={styles.curriculumSection}>
           <View style={styles.curriculumHeader}>
-            <Text style={styles.sectionHeading}>Curriculum & Lessons</Text>
-            <Text style={styles.curriculumSub}>{lessons.length} video modules</Text>
+            <Text style={styles.sectionHeading}>Lessons</Text>
+            <Text style={styles.curriculumSub}>{lessons.length} {lessons.length === 1 ? 'lesson' : 'lessons'}</Text>
           </View>
 
           {lessons.map((lesson, idx) => (
@@ -237,13 +238,13 @@ export const CourseDetailScreen = ({ route, navigation }) => {
                 <View style={styles.lessonMetaRow}>
                   <Icon name="clock-time-three-outline" size={12} color={THEME.grey} style={{ marginRight: 4 }} />
                   <Text style={styles.lessonDuration}>
-                    {lesson.duration_minutes ? `${lesson.duration_minutes} min` : 'Video Lesson'}
+                    {lesson.duration_minutes ? `${lesson.duration_minutes} min` : lesson.video_url ? 'Video lesson' : 'Lesson notes'}
                   </Text>
                   {lesson.content && (
                     <>
                       <Text style={styles.statDot}>•</Text>
                       <Icon name="text-box-check-outline" size={12} color={THEME.green} style={{ marginRight: 4 }} />
-                      <Text style={[styles.lessonDuration, { color: THEME.green }]}>Study Notes</Text>
+                      <Text style={[styles.lessonDuration, { color: THEME.green }]}>Notes</Text>
                     </>
                   )}
                 </View>
@@ -257,9 +258,9 @@ export const CourseDetailScreen = ({ route, navigation }) => {
 
           {lessons.length === 0 && (
             <View style={styles.noLessonsCard}>
-              <Icon name="book-open-page-variant-outline" size={36} color={THEME.grey} style={{ marginBottom: 8 }} />
-              <Text style={styles.noLessonsTitle}>Lessons Coming Soon</Text>
-              <Text style={styles.noLessonsSubtitle}>The instructor is uploading video content for this masterclass.</Text>
+              <Icon name="book-open-page-variant-outline" size={26} color={THEME.grey} style={{ marginBottom: 8 }} />
+              <Text style={styles.noLessonsTitle}>Lessons are on the way</Text>
+              <Text style={styles.noLessonsSubtitle}>Lessons will appear here when they are published.</Text>
             </View>
           )}
         </View>
@@ -313,8 +314,9 @@ export const CourseDetailScreen = ({ route, navigation }) => {
               </>
             ) : (
               <View style={styles.noVideoPlaceholder}>
-                <Icon name="video-off-outline" size={40} color={THEME.grey} style={{ marginBottom: 6 }} />
-                <Text style={styles.noVideoText}>No Video URL provided for this lesson</Text>
+                <Icon name="video-off-outline" size={28} color={THEME.grey} style={{ marginBottom: 6 }} />
+                <Text style={styles.noVideoTitle}>Video not available yet</Text>
+                <Text style={styles.noVideoText}>You can read the lesson notes below.</Text>
               </View>
             )}
           </View>
@@ -360,7 +362,7 @@ export const CourseDetailScreen = ({ route, navigation }) => {
               <View style={styles.notesCard}>
                 <View style={styles.notesHeader}>
                   <Icon name="book-open-outline" size={16} color={THEME.gold} style={{ marginRight: 6 }} />
-                  <Text style={styles.notesHeading}>Study Notes & Strategy</Text>
+                  <Text style={styles.notesHeading}>Lesson notes</Text>
                 </View>
                 <Text style={styles.notesContent}>{activeLesson.content}</Text>
               </View>
@@ -373,166 +375,396 @@ export const CourseDetailScreen = ({ route, navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: THEME.bg },
-  center: { alignItems: 'center', justifyContent: 'center', padding: 20 },
-  content: { padding: 20 },
-  loadingText: { color: THEME.silver, fontSize: 14, marginTop: 12 },
-  errorTitle: { color: THEME.white, fontSize: 18, fontWeight: '700', marginBottom: 16 },
-  backButton: { backgroundColor: THEME.gold, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20 },
-  backButtonText: { color: THEME.bg, fontWeight: '700', fontSize: 14 },
-
+  container: {
+    flex: 1,
+    backgroundColor: THEME.bg,
+  },
+  center: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  content: {
+    padding: 20,
+    paddingBottom: 132,
+  },
+  loadingText: {
+    color: THEME.silver,
+    fontSize: 14,
+    marginTop: 12,
+  },
+  errorTitle: {
+    color: THEME.white,
+    fontSize: 19,
+    fontWeight: '500',
+    marginBottom: 10,
+  },
+  backButton: {
+    backgroundColor: THEME.gold,
+    paddingHorizontal: 20,
+    borderRadius: 10,
+    paddingVertical: 12,
+  },
+  backButtonText: {
+    color: THEME.bg,
+    fontSize: 12,
+    fontWeight: '500',
+  },
   // Course Header
   courseHeader: {
-    backgroundColor: THEME.card,
+    borderColor: '#283038',
     borderRadius: 18,
-    padding: 20,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: THEME.border
+    shadowOpacity: 0,
+    elevation: 0,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    padding: 0,
+    paddingTop: 8,
+    marginBottom: 26,
   },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14, flexWrap: 'wrap' },
-  diffBadge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6, borderWidth: 1 },
-  diffBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
-  catBadge: { backgroundColor: 'rgba(255,255,255,0.06)', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6 },
-  catBadgeText: { color: THEME.silver, fontSize: 11, fontWeight: '600' },
-  priceTag: { backgroundColor: THEME.goldMuted, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(252,213,53,0.3)' },
-  priceText: { color: THEME.gold, fontSize: 11, fontWeight: '800' },
-
-  title: { fontSize: 22, color: THEME.white, fontWeight: '800', lineHeight: 28, marginBottom: 12 },
-  statsRow: { flexDirection: 'row', alignItems: 'center' },
-  statItem: { flexDirection: 'row', alignItems: 'center' },
-  statText: { color: THEME.silver, fontSize: 13, fontWeight: '600' },
-  statDot: { color: THEME.border, marginHorizontal: 8, fontSize: 12 },
-
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+    marginBottom: 17,
+  },
+  diffBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 0,
+  },
+  diffBadgeText: {
+    letterSpacing: 0.5,
+    fontSize: 9,
+    fontWeight: '500',
+  },
+  catBadge: {
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  catBadgeText: {
+    color: THEME.silver,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  priceTag: {
+    backgroundColor: THEME.goldMuted,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderColor: 'rgba(216,180,89,0.3)',
+    borderWidth: 0,
+  },
+  priceText: {
+    color: THEME.gold,
+    fontSize: 10,
+    fontWeight: '500',
+  },
+  title: {
+    marginBottom: 12,
+    color: '#F0F2F4',
+    fontSize: 22,
+    lineHeight: 29,
+    fontWeight: '600',
+    letterSpacing: -0.4,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  statItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  statText: {
+    color: THEME.silver,
+    fontSize: 12,
+    fontWeight: '400',
+  },
+  statDot: {
+    color: THEME.border,
+    marginHorizontal: 8,
+    fontSize: 12,
+  },
   // Description Card
   descCard: {
-    backgroundColor: THEME.card,
     borderRadius: 18,
-    padding: 18,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: THEME.border
+    borderColor: THEME.border,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    padding: 0,
+    paddingVertical: 10,
+    marginBottom: 24,
   },
-  sectionHeading: { fontSize: 16, color: THEME.white, fontWeight: '700', marginBottom: 8 },
-  descText: { color: THEME.silver, fontSize: 13, lineHeight: 21 },
-
+  sectionHeading: {
+    color: THEME.white,
+    marginBottom: 8,
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  descText: {
+    color: '#B2BAC2',
+    fontSize: 13,
+    lineHeight: 23,
+  },
   // Curriculum
-  curriculumSection: { marginBottom: 20 },
-  curriculumHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  curriculumSub: { color: THEME.grey, fontSize: 12 },
-  
+  curriculumSection: {
+    marginBottom: 20,
+  },
+  curriculumHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  curriculumSub: {
+    color: THEME.grey,
+    fontSize: 10,
+  },
   lessonCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: THEME.card,
-    borderRadius: 14,
-    padding: 14,
+    borderColor: '#283038',
     marginBottom: 10,
-    borderWidth: 1,
-    borderColor: THEME.border
+    backgroundColor: '#14191E',
+    borderWidth: 0,
+    borderRadius: 14,
+    shadowOpacity: 0,
+    elevation: 0,
+    padding: 15,
   },
   lessonIndexBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: THEME.goldMuted,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12
+    marginRight: 12,
+    backgroundColor: '#252820',
+    width: 28,
+    height: 28,
+    borderRadius: 8,
   },
-  lessonIndexText: { color: THEME.gold, fontSize: 12, fontWeight: '800' },
-  lessonInfo: { flex: 1, marginRight: 10 },
-  lessonTitle: { color: THEME.white, fontSize: 14, fontWeight: '600', marginBottom: 4, lineHeight: 19 },
-  lessonMetaRow: { flexDirection: 'row', alignItems: 'center' },
-  lessonDuration: { color: THEME.grey, fontSize: 11 },
+  lessonIndexText: {
+    color: THEME.gold,
+    fontWeight: '500',
+    fontSize: 11,
+  },
+  lessonInfo: {
+    flex: 1,
+    marginRight: 10,
+  },
+  lessonTitle: {
+    color: THEME.white,
+    marginBottom: 4,
+    lineHeight: 19,
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  lessonMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  lessonDuration: {
+    color: THEME.grey,
+    fontSize: 11,
+  },
   playIconContainer: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(252,213,53,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-
-  noLessonsCard: {
+    backgroundColor: 'rgba(216,180,89,0.1)',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 30,
-    backgroundColor: THEME.card,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: THEME.border
   },
-  noLessonsTitle: { color: THEME.white, fontSize: 15, fontWeight: '700', marginBottom: 4 },
-  noLessonsSubtitle: { color: THEME.grey, fontSize: 12, textAlign: 'center' },
-
+  noLessonsCard: {
+    justifyContent: 'center',
+    borderColor: THEME.border,
+    alignItems: 'flex-start',
+    padding: 22,
+    borderWidth: 0,
+    borderRadius: 14,
+    backgroundColor: '#14191E',
+  },
+  noLessonsTitle: {
+    color: THEME.white,
+    marginBottom: 4,
+    fontSize: 16,
+    fontWeight: '500',
+    marginTop: 12,
+  },
+  noLessonsSubtitle: {
+    color: THEME.grey,
+    fontSize: 12,
+    lineHeight: 20,
+    textAlign: 'left',
+    marginTop: 4,
+  },
   // Modal
-  modalContainer: { flex: 1, backgroundColor: THEME.bg },
+  modalContainer: {
+    flex: 1,
+    backgroundColor: THEME.bg,
+  },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
+    borderBottomColor: THEME.border,
+    backgroundColor: '#101418',
+    borderBottomWidth: 0,
     paddingVertical: 12,
-    backgroundColor: THEME.card,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.border
   },
   modalCloseBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
-    justifyContent: 'center'
+    justifyContent: 'center',
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#1E252C',
   },
-  modalCourseName: { color: THEME.grey, fontSize: 11, fontWeight: '500' },
-  modalLessonName: { color: THEME.white, fontSize: 14, fontWeight: '700' },
+  modalCourseName: {
+    fontWeight: '500',
+    fontSize: 10,
+    color: '#7F8E9A',
+  },
+  modalLessonName: {
+    color: THEME.white,
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: '500',
+    marginTop: 3,
+  },
   videoPlayerBox: {
     width: '100%',
     height: width * (9 / 16),
     backgroundColor: '#000000',
-    position: 'relative'
+    position: 'relative',
   },
-  webView: { flex: 1, backgroundColor: '#000000' },
+  webView: {
+    flex: 1,
+    backgroundColor: '#000000',
+  },
   videoLoaderOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.85)',
     alignItems: 'center',
-    justifyContent: 'center'
+    justifyContent: 'center',
   },
-  videoLoaderText: { color: THEME.silver, fontSize: 12, marginTop: 10 },
-  noVideoPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  noVideoText: { color: THEME.grey, fontSize: 13 },
-
-  modalScroll: { flex: 1 },
-  modalScrollContent: { padding: 18 },
+  videoLoaderText: {
+    color: THEME.silver,
+    fontSize: 12,
+    marginTop: 10,
+  },
+  noVideoPlaceholder: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  noVideoText: {
+    fontSize: 12,
+    lineHeight: 20,
+    color: '#7D8D9B',
+    textAlign: 'center',
+  },
+  modalScroll: {
+    flex: 1,
+  },
+  modalScrollContent: {
+    padding: 18,
+  },
   navButtonsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 18,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.border
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#252E36',
+    paddingBottom: 18,
+    marginBottom: 22,
   },
-  navBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: THEME.card },
-  navBtnDisabled: { opacity: 0.4 },
-  navBtnText: { color: THEME.gold, fontSize: 12, fontWeight: '700' },
-  navBtnTextDisabled: { color: THEME.grey },
-  durationPill: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: THEME.goldMuted },
-  durationPillText: { color: THEME.gold, fontSize: 11, fontWeight: '700' },
-
-  modalDetailTitle: { color: THEME.white, fontSize: 18, fontWeight: '800', marginBottom: 8 },
-  modalDetailDesc: { color: THEME.silver, fontSize: 13, lineHeight: 20, marginBottom: 16 },
+  navBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderRadius: 9,
+    backgroundColor: '#161C22',
+  },
+  navBtnDisabled: {
+    opacity: 0.4,
+  },
+  navBtnText: {
+    color: THEME.gold,
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  navBtnTextDisabled: {
+    color: THEME.grey,
+  },
+  durationPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+    borderRadius: 12,
+    backgroundColor: 'transparent',
+    paddingHorizontal: 4,
+  },
+  durationPillText: {
+    fontSize: 10,
+    fontWeight: '400',
+    color: '#8C9AA6',
+  },
+  modalDetailTitle: {
+    color: THEME.white,
+    marginBottom: 8,
+    fontSize: 20,
+    lineHeight: 28,
+    fontWeight: '500',
+  },
+  modalDetailDesc: {
+    marginBottom: 16,
+    fontSize: 12,
+    lineHeight: 21,
+    color: '#8D9AA5',
+  },
   notesCard: {
-    backgroundColor: THEME.card,
+    borderColor: '#283038',
+    shadowOpacity: 0,
+    elevation: 0,
+    padding: 18,
     borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: THEME.border
+    backgroundColor: '#14191E',
+    borderWidth: 0,
   },
-  notesHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  notesHeading: { color: THEME.gold, fontSize: 14, fontWeight: '700' },
-  notesContent: { color: THEME.silver, fontSize: 13, lineHeight: 21 }
+  notesHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  notesHeading: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#CDB16C',
+  },
+  notesContent: {
+    fontSize: 12,
+    lineHeight: 22,
+    color: '#A7B3BD',
+  },
+  noVideoTitle: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: '#DDE4EB',
+    marginTop: 12,
+    marginBottom: 7,
+  },
+  unavailableDescription: {
+    color: '#83939F',
+    fontSize: 12,
+    lineHeight: 21,
+    textAlign: 'center',
+    marginBottom: 24,
+  },
 });
-

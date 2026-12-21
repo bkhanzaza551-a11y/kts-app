@@ -1,6 +1,7 @@
+import { PageIntro } from '../../components/common/PageIntro';
 import React, { useState } from 'react';
-import { Text, StyleSheet, ScrollView, TextInput, Alert } from 'react-native';
-import { COLORS } from '../../theme/colors';
+import { Text, StyleSheet, ScrollView, TextInput, Alert } from '../../theme/native';
+import { COLORS } from '../../theme/darkTheme';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { SPACING } from '../../theme/spacing';
 import { Button } from '../../components/common/Button';
@@ -41,8 +42,7 @@ export const ChangeSecurityCodeScreen = ({ navigation }) => {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Change Security Code</Text>
-      <Text style={styles.subtitle}>Enter your current security code and set a new 8-character code.</Text>
+      <PageIntro eyebrow="ACCOUNT SECURITY" title="Update your security code" description="Choose a new 8-character code for your account." icon="shield-key-outline" />
 
       <Text style={styles.label}>Current Security Code</Text>
       <TextInput
@@ -87,10 +87,49 @@ export const ChangeSecurityCodeScreen = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.black },
-  content: { padding: SPACING.screen, paddingBottom: 40 },
-  title: { ...TYPOGRAPHY.h2, color: COLORS.gold, marginBottom: SPACING.sm },
-  subtitle: { ...TYPOGRAPHY.body2, color: COLORS.silver, marginBottom: SPACING.xl },
-  label: { ...TYPOGRAPHY.caption, color: COLORS.silver, marginBottom: 6, marginTop: SPACING.md },
-  input: { backgroundColor: COLORS.darkCard, borderRadius: 12, padding: 14, color: COLORS.white, ...TYPOGRAPHY.body1, borderWidth: 1, borderColor: COLORS.darkBorder },
-  btn: { marginTop: SPACING.xxl },
+  content: {
+    paddingTop: 16,
+    padding: 20,
+    paddingBottom: 132,
+  },
+  title: {
+    ...TYPOGRAPHY.h2,
+    marginBottom: SPACING.sm,
+    fontSize: 24,
+    lineHeight: 31,
+    fontWeight: '600',
+    color: '#F0F2F4',
+    letterSpacing: -0.4,
+  },
+  subtitle: {
+    ...TYPOGRAPHY.body2,
+    color: '#87939D',
+    lineHeight: 21,
+    marginTop: 6,
+    marginBottom: 28,
+  },
+  label: {
+    ...TYPOGRAPHY.caption,
+    textTransform: 'none',
+    letterSpacing: 0,
+    marginBottom: 9,
+    fontSize: 11,
+    color: '#8D99A3',
+    fontWeight: '400',
+    marginTop: 10,
+  },
+  input: {
+    color: COLORS.white,
+    ...TYPOGRAPHY.body1,
+    borderColor: '#303940',
+    backgroundColor: '#14191E',
+    borderWidth: 0,
+    borderRadius: 10,
+    fontSize: 13,
+    padding: 14,
+    minHeight: 48,
+  },
+  btn: {
+    marginTop: 26,
+  },
 });

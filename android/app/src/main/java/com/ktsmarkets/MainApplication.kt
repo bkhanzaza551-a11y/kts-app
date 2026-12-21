@@ -23,6 +23,9 @@ class MainApplication : Application(), ReactApplication {
             PackageList(this).packages.apply {
               add(BotDownloadPackage())
               add(KtsNotificationPackage())
+              add(InstallReferrerPackage())
+              add(ReviewReminderPackage())
+              add(AppUpdatesPackage())
               // Packages that cannot be autolinked yet can be added manually here, for example:
               // add(MyReactNativePackage())
             }

@@ -1,13 +1,13 @@
 import React, { useLayoutEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { COLORS } from '../../theme/colors';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from '../../theme/native';
+import { COLORS } from '../../theme/darkTheme';
+import Icon from '../../theme/Icon';
+import { useContentInsets } from '../../hooks/useContentInsets';
 import { formatRelativeTime } from '../../utils/formatters';
 
 export const NewsDetailScreen = ({ route, navigation }) => {
   const { news = {} } = route.params || {};
-  const insets = useSafeAreaInsets();
+  const insets = useContentInsets();
 
   useLayoutEffect(() => {
     navigation.setOptions({ headerShown: false });
@@ -58,18 +58,56 @@ export const NewsDetailScreen = ({ route, navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B0E11' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingBottom: 16, backgroundColor: '#12161A', borderBottomWidth: 1, borderBottomColor: '#1E2329' },
+  container: { flex: 1, backgroundColor: '#0B0D10' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    borderBottomColor: '#283038',
+    backgroundColor: '#0B0D10',
+    borderBottomWidth: 0,
+    paddingBottom: 16,
+  },
   backBtn: { padding: 8 },
-  headerTitle: { fontSize: 18, color: COLORS.white, fontWeight: '700' },
-  content: { padding: 16, paddingBottom: 40 },
-  
-  heroCard: { alignItems: 'center', marginBottom: 24 },
-  iconBox: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  title: { fontSize: 24, color: COLORS.white, fontWeight: '800', textAlign: 'center', marginBottom: 12, lineHeight: 32 },
+  headerTitle: { fontSize: 16, fontWeight: '600', color: '#F0F2F4', letterSpacing: 0 },
+  content: {
+    padding: 20,
+    paddingBottom: 132,
+  },
+
+  heroCard: { marginBottom: 24, alignItems: 'flex-start', marginTop: 16 },
+  iconBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+  },
+  title: {
+    marginBottom: 12,
+    color: '#F0F2F4',
+    fontSize: 22,
+    lineHeight: 29,
+    fontWeight: '600',
+    letterSpacing: -0.4,
+    textAlign: 'left',
+  },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   date: { fontSize: 13, color: '#888', fontWeight: '500' },
 
-  bodyCard: { backgroundColor: '#12161A', borderRadius: 20, padding: 24, borderWidth: 1, borderColor: '#1E2329' },
-  bodyText: { fontSize: 16, color: '#D0D0D0', lineHeight: 26, letterSpacing: 0.3 }
+  bodyCard: {
+    borderRadius: 20,
+    borderColor: '#283038',
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    padding: 0,
+  },
+  bodyText: {
+    letterSpacing: 0,
+    fontSize: 13,
+    lineHeight: 24,
+    color: '#A7B2BC',
+  },
 });

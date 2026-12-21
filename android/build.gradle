@@ -4,7 +4,9 @@ buildscript {
         minSdkVersion = 24
         compileSdkVersion = 36
         targetSdkVersion = 36
-        ndkVersion = "28.0.13004108"
+        // Use the complete side-by-side NDK installed on this build machine.
+        // The previous 28.0 directory is incomplete (missing source.properties).
+        ndkVersion = "27.1.12297006"
         kotlinVersion = "2.0.21"
     }
     repositories {
@@ -27,5 +29,23 @@ allprojects {
             force "androidx.core:core:1.13.1"
             force "androidx.core:core-ktx:1.13.1"
         }
+    }
+}
+
+// react-native-image-picker 8.2.1 hardcodes compile SDK 35. Override only that
+// library after its own build script is evaluated, without editing node_modules.
+project(':react-native-image-picker') {
+    afterEvaluate { imagePickerProject ->
+        imagePickerProject.android.compileSdkVersion rootProject.ext.compileSdkVersion
+    }
+}
+
+// NDK 27 requires this flag on library modules as well as the application.
+// Keep react-native-screens' native library compatible with 16 KB devices.
+project(':react-native-screens') {
+    afterEvaluate { screensProject ->
+        screensProject.android.defaultConfig.externalNativeBuild.cmake.arguments.add(
+            "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+        )
     }
 }

@@ -1,7 +1,7 @@
 import React from 'react';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { StyleSheet, View } from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { createBottomTabNavigator } from '../theme/navigation';
+import { StyleSheet, View } from '../theme/native';
+import Icon from '../theme/Icon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HomeNavigator } from './HomeNavigator';
 import { SignalNavigator } from './SignalNavigator';
@@ -75,6 +75,11 @@ export const MainTabNavigator = () => {
       <Tab.Screen
         name="Chat"
         component={ChatNavigator}
+        listeners={({ navigation }) => ({
+          tabPress: () => {
+            navigation.navigate('Chat', { screen: 'ChatRooms' });
+          },
+        })}
         options={{ tabBarIcon: ChatTabIcon }}
       />
       <Tab.Screen

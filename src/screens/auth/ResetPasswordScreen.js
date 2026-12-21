@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, Alert } from 'react-native';
-import { COLORS } from '../../theme/colors';
+import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, Alert } from '../../theme/native';
+import { COLORS } from '../../theme/darkTheme';
 import { SPACING } from '../../theme/spacing';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { Input } from '../../components/common/Input';
@@ -69,7 +69,20 @@ export const ResetPasswordScreen = ({ navigation, route }) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.black },
-  content: { flex: 1, justifyContent: 'center', padding: SPACING.screen, gap: SPACING.md },
-  title: { ...TYPOGRAPHY.h2, color: COLORS.white },
-  subtitle: { ...TYPOGRAPHY.body2, color: COLORS.silver, marginBottom: SPACING.md },
+  content: { flex: 1, justifyContent: 'center', gap: SPACING.md, padding: 24 },
+  title: {
+    ...TYPOGRAPHY.h2,
+    color: '#F0F2F4',
+    fontSize: 25,
+    lineHeight: 32,
+    fontWeight: '500',
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    ...TYPOGRAPHY.body2,
+    marginBottom: SPACING.md,
+    fontSize: 12,
+    lineHeight: 21,
+    color: '#8997A3',
+  },
 });

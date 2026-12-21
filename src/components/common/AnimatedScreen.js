@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useRef } from 'react';
-import { Animated, Easing } from 'react-native';
+import { Animated, Easing } from '../../theme/native';
 
 export const AnimatedScreen = ({ children, style }) => {
   const fadeAnim = useRef(new Animated.Value(0)).current;

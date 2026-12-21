@@ -14,7 +14,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { COLORS } from '../../theme/colors';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { SPACING } from '../../theme/spacing';
-import { Button } from '../../components/common/Button';
+import { Button } from '../../components/auth/Button';
 
 const { width, height } = Dimensions.get('window');
 

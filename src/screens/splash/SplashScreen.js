@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, Easing, Dimensions, Platform } from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing, Dimensions, Platform } from '../../theme/native';
 
 const { width } = Dimensions.get('window');
 
@@ -70,11 +70,11 @@ export const SplashScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { 
-    flex: 1, 
-    backgroundColor: '#0B0E11', // Deep rich black
-    alignItems: 'center', 
-    justifyContent: 'center' 
+  container: {
+    flex: 1,
+    backgroundColor: '#0B0D10', // Deep rich black
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   content: {
     alignItems: 'center',
@@ -83,53 +83,46 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 12
+    marginBottom: 12,
   },
-  brandText: { 
-    fontSize: 36, 
-    fontWeight: '900', 
-    color: '#FFFFFF', 
-    letterSpacing: 2,
-    fontFamily: Platform.OS === 'ios' ? 'Helvetica Neue' : 'sans-serif'
+  brandText: {
+    color: '#F0F2F4',
+    fontFamily: Platform.OS === 'ios' ? 'Helvetica Neue' : 'sans-serif',
+    fontSize: 30,
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
-  brandAccent: { 
-    fontSize: 36, 
-    fontWeight: '300', 
-    color: '#FFD700', // Premium Gold
-    letterSpacing: 1,
-    fontFamily: Platform.OS === 'ios' ? 'Helvetica Neue' : 'sans-serif-light'
+  brandAccent: {
+    fontWeight: '300',
+    color: '#D8B459',
+    fontFamily: Platform.OS === 'ios' ? 'Helvetica Neue' : 'sans-serif-light',
+    fontSize: 30,
+    letterSpacing: 0.5,
   },
-  subtitle: { 
-    fontSize: 10, 
-    color: '#666666', 
-    letterSpacing: 4, 
-    fontWeight: '600',
-    marginTop: 4
+  subtitle: { color: '#666666', fontWeight: '600', marginTop: 4, fontSize: 9, letterSpacing: 2.5 },
+
+  loaderContainer: {
+    position: 'absolute',
+    bottom: 60,
+    width: width * 0.4,
+    alignItems: 'center',
   },
-  
-  loaderContainer: { 
-    position: 'absolute', 
-    bottom: 60, 
-    width: width * 0.4, 
-    alignItems: 'center' 
-  },
-  loaderTrack: { 
-    width: '100%', 
+  loaderTrack: {
+    width: '100%',
     height: 2, // Extremely thin line
-    backgroundColor: '#1E2329', 
+    backgroundColor: '#283038',
     overflow: 'hidden',
-    borderRadius: 1
-  },
-  loaderIndicator: { 
-    width: '40%', 
-    height: '100%', 
-    backgroundColor: '#FFD700', 
     borderRadius: 1,
-    shadowColor: '#FFD700',
+  },
+  loaderIndicator: {
+    width: '40%',
+    height: '100%',
+    backgroundColor: '#D8B459',
+    borderRadius: 1,
+    shadowColor: '#D8B459',
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
     shadowRadius: 4,
-    elevation: 3
+    shadowOpacity: 0,
+    elevation: 0,
   },
 });
-

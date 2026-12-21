@@ -11,9 +11,7 @@ import {
   login,
   logout,
   sessionExpired,
-  verifySecurityCode,
   cancelLoginOtp,
-  cancelSecurityChallenge,
   accountDeleted,
 } from '../src/store/authSlice';
 
@@ -41,7 +39,7 @@ describe('logout state isolation', () => {
     expect(next.appSettings.hapticEnabled).toBe(false);
   });
 
-  test('keeps a security challenge unauthenticated until final verification', () => {
+  test('ignores unsupported mobile security-code challenge payloads', () => {
     const initial = rootReducer(undefined, { type: '@@INIT' });
     const challenged = rootReducer(initial, login.fulfilled({
       data: {
@@ -53,16 +51,8 @@ describe('logout state isolation', () => {
 
     expect(challenged.auth.isLoggedIn).toBe(false);
     expect(challenged.auth.token).toBeNull();
-    expect(challenged.auth.isSecurityCodePending).toBe(true);
-    expect(challenged.auth.securityChallengeToken).toBe('server-bound-challenge');
-
-    const authenticated = rootReducer(challenged, verifySecurityCode.fulfilled({
-      data: { user: { id: 7 }, token: 'final-access-token' },
-    }, 'request-id'));
-
-    expect(authenticated.auth.isLoggedIn).toBe(true);
-    expect(authenticated.auth.token).toBe('final-access-token');
-    expect(authenticated.auth.securityChallengeToken).toBeNull();
+    expect(challenged.auth.isSecurityCodePending).toBe(false);
+    expect(challenged.auth.securityChallengeToken).toBeNull();
   });
 
   test('expired server session performs one local reset without a logout API loop', () => {
@@ -98,16 +88,6 @@ describe('logout state isolation', () => {
     expect(otpCancelled.auth.isOtpPending).toBe(false);
     expect(otpCancelled.auth.pendingEmail).toBeNull();
 
-    const challenged = rootReducer(initial, login.fulfilled({
-      data: {
-        user: { id: 12 },
-        requires_security_code: true,
-        challenge_token: 'challenge-to-cancel',
-      },
-    }, 'request-id'));
-    const challengeCancelled = rootReducer(challenged, cancelSecurityChallenge());
-    expect(challengeCancelled.auth.isSecurityCodePending).toBe(false);
-    expect(challengeCancelled.auth.securityChallengeToken).toBeNull();
   });
 
   test('account deletion clears all private Redux state without an expired-session message', () => {

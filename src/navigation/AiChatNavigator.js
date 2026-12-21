@@ -1,5 +1,5 @@
 import React from 'react';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createNativeStackNavigator } from '../theme/navigation';
 import AiChatScreen from '../screens/ai/AiChatScreen';
 import SupportChatScreen from '../screens/support/SupportChatScreen';
 

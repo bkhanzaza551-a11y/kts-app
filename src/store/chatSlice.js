@@ -50,7 +50,10 @@ const chatSlice = createSlice({
         const { roomSlug, data } = a.payload;
         const fetchedMessages = data?.data?.data ?? data?.data ?? (Array.isArray(data) ? data : []);
         if (Array.isArray(fetchedMessages)) {
-          s.messages[roomSlug] = fetchedMessages;
+          const pendingMessages = (s.messages[roomSlug] || []).filter(
+            message => String(message.id).startsWith('temp-')
+          );
+          s.messages[roomSlug] = [...fetchedMessages, ...pendingMessages];
         }
       })
       .addCase(fetchMessages.rejected, (s, a) => {
@@ -61,14 +64,22 @@ const chatSlice = createSlice({
         const { roomSlug, message } = a.payload;
         if (!s.messages[roomSlug]) s.messages[roomSlug] = [];
         const newMsg = message?.data || message;
+        const tempId = a.meta.arg.tempId;
         if (newMsg && newMsg.id) {
-          // Remove any temporary message with matching content
           s.messages[roomSlug] = s.messages[roomSlug].filter(
-            m => !String(m.id).startsWith('temp-')
+            m => String(m.id) !== String(tempId)
           );
           if (!s.messages[roomSlug].some(m => m.id === newMsg.id)) {
             s.messages[roomSlug].push(newMsg);
           }
+        }
+      })
+      .addCase(sendMessage.rejected, (s, a) => {
+        const { roomSlug, tempId } = a.meta.arg;
+        if (s.messages[roomSlug]) {
+          s.messages[roomSlug] = s.messages[roomSlug].filter(
+            message => String(message.id) !== String(tempId)
+          );
         }
       })
       .addCase(fetchStickers.fulfilled, (s, a) => {

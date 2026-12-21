@@ -1,6 +1,7 @@
+import { PartnerInvestorAccountsScreen, PartnerInvestorAccountFormScreen } from '../screens/partner/PartnerInvestorAccountsScreen';
 import React from 'react';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { COLORS } from '../theme/colors';
+import { createNativeStackNavigator } from '../theme/navigation';
+import { COLORS } from '../theme/darkTheme';
 import { TYPOGRAPHY } from '../theme/typography';
 import { MoreScreen } from '../screens/more/MoreScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
@@ -18,14 +19,14 @@ import { PaymentHistoryScreen } from '../screens/payments/PaymentHistoryScreen';
 import { LegalScreen } from '../screens/more/LegalScreen';
 import { ChangePasswordScreen } from '../screens/profile/ChangePasswordScreen';
 import { ChangeSecurityCodeScreen } from '../screens/profile/ChangeSecurityCodeScreen';
-import { PartnerInvestorAccountsScreen, PartnerInvestorAccountFormScreen } from '../screens/partner/PartnerInvestorAccountsScreen';
+import { PartnerApplicationScreen } from '../screens/partner/PartnerApplicationScreen';
 
 const Stack = createNativeStackNavigator();
 
 const screenOptions = {
   headerStyle: { backgroundColor: COLORS.black },
-  headerTintColor: COLORS.gold,
-  headerTitleStyle: { ...TYPOGRAPHY.h4, color: COLORS.white },
+  headerTintColor: COLORS.white,
+  headerTitleStyle: { ...TYPOGRAPHY.h4, fontSize: 16, fontWeight: '600', color: COLORS.white },
   headerShadowVisible: false,
   contentStyle: { backgroundColor: COLORS.black },
 };
@@ -48,6 +49,7 @@ export const MoreNavigator = () => (
     <Stack.Screen name="NewsDetail" component={NewsDetailScreen} options={{ headerShown: false }} />
     <Stack.Screen name="Support" component={SupportScreen} options={{ headerShown: false }} />
     <Stack.Screen name="SupportChat" component={SupportChatScreen} options={{ headerShown: false }} />
+    <Stack.Screen name="PartnerApplication" component={PartnerApplicationScreen} options={{ headerShown: false }} />
     <Stack.Screen name="PartnerInvestorAccounts" component={PartnerInvestorAccountsScreen} options={{ headerShown: false }} />
     <Stack.Screen name="PartnerInvestorAccountForm" component={PartnerInvestorAccountFormScreen} options={{ headerShown: false }} />
   </Stack.Navigator>

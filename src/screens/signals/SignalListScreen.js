@@ -1,8 +1,9 @@
+import { TourTarget } from '../../components/common/InteractiveTourGuide';
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, ActivityIndicator, ScrollView } from '../../theme/native';
 import { useDispatch, useSelector } from 'react-redux';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Icon from '../../theme/Icon';
+import { useContentInsets } from '../../hooks/useContentInsets';
 import { Skeleton } from '../../components/common/Skeleton';
 import { AnimatedScreen } from '../../components/common/AnimatedScreen';
 import { RiskDisclaimer } from '../../components/common/RiskDisclaimer';
@@ -13,13 +14,13 @@ const COLORS = {
   bg: '#0B0E11',
   card: '#12161A',
   border: '#1E2329',
-  gold: '#FFD700',
+  gold: '#D8B459',
   goldMuted: 'rgba(255, 215, 0, 0.1)',
   white: '#FFFFFF',
   grey: '#A0A0A0',
-  green: '#00C853',
-  red: '#FF4444',
-  blue: '#2196F3',
+  green: '#36B889',
+  red: '#E46B71',
+  blue: '#98A6B5',
   orange: '#FF9800'
 };
 
@@ -28,7 +29,7 @@ export const SignalListScreen = ({ navigation }) => {
   const { items, categories, isLoading, page, lastPage, error } = useSelector(s => s.signals);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
-  const insets = useSafeAreaInsets();
+  const insets = useContentInsets();
 
   useEffect(() => {
     dispatch(fetchCategories());
@@ -39,30 +40,21 @@ export const SignalListScreen = ({ navigation }) => {
     dispatch(fetchSignals({ page: 1, ...(selectedCategory ? { category_id: selectedCategory } : {}) }));
   }, [dispatch, selectedCategory]);
 
-  const loadMore = () => { 
+  const loadMore = () => {
     // Fix: Prevent endless loop on empty list by checking items.length > 0
     if (!isLoading && page > 1 && page <= lastPage && items.length > 0) {
       dispatch(fetchSignals({ page, ...(selectedCategory ? { category_id: selectedCategory } : {}) }));
     }
   };
-  
-  const onRefresh = async () => { 
-    setRefreshing(true); 
+
+  const onRefresh = async () => {
+    setRefreshing(true);
     dispatch(clearSignals());
     await dispatch(fetchSignals({ page: 1, ...(selectedCategory ? { category_id: selectedCategory } : {}) }));
-    setRefreshing(false); 
+    setRefreshing(false);
   };
 
   const filteredItems = items;
-
-  const cleanTitle = (item) => {
-    if (!item.title) return `${formatSymbol(item.symbol)} Setup`;
-    const upper = item.title.toUpperCase().trim();
-    if (upper.startsWith('BUY ') || upper.startsWith('SELL ')) {
-      return `${formatSymbol(item.symbol)} Order`;
-    }
-    return item.title;
-  };
 
   const formatSymbol = (sym) => {
     if (!sym) return '';
@@ -79,34 +71,34 @@ export const SignalListScreen = ({ navigation }) => {
     const formattedSym = formatSymbol(item.symbol);
 
     return (
-      <TouchableOpacity 
-        style={styles.card} 
+      <TouchableOpacity
+        style={styles.card}
         activeOpacity={0.8}
         onPress={() => navigation.navigate('SignalDetail', { signalId: item.id })}
       >
         <View style={styles.cardHeader}>
           <View style={styles.headerLeft}>
             <View style={styles.symbolBadge}>
-              <Text style={styles.symbolText}>{formattedSym}</Text>
+              <Icon name={item.symbol?.includes('BTC') ? 'currency-btc' : item.symbol?.includes('XAU') ? 'gold' : 'chart-line'} size={20} color={COLORS.gold} />
             </View>
             <View style={styles.titleWrapper}>
               <Text style={styles.cardTitle} numberOfLines={1} ellipsizeMode="tail">
-                {cleanTitle(item)}
+                {formattedSym}
               </Text>
               <Text style={styles.cardTime}>
                 {item.published_at ? `${new Date(item.published_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} (local)` : 'Recently'}
               </Text>
             </View>
           </View>
-          <View style={[styles.directionBadge, { 
+          <View style={[styles.directionBadge, {
             backgroundColor: isBuy ? 'rgba(0,200,83,0.12)' : 'rgba(255,68,68,0.12)',
             borderColor: isBuy ? 'rgba(0,200,83,0.3)' : 'rgba(255,68,68,0.3)',
           }]}>
-            <Icon 
-              name={isBuy ? 'arrow-top-right' : 'arrow-bottom-right'} 
-              size={13} 
-              color={isBuy ? COLORS.green : COLORS.red} 
-              style={{ marginRight: 4 }} 
+            <Icon
+              name={isBuy ? 'arrow-top-right' : 'arrow-bottom-right'}
+              size={13}
+              color={isBuy ? COLORS.green : COLORS.red}
+              style={{ marginRight: 4 }}
             />
             <Text style={[styles.directionText, { color: isBuy ? COLORS.green : COLORS.red }]}>
               {isBuy ? 'BUY' : 'SELL'}
@@ -114,19 +106,19 @@ export const SignalListScreen = ({ navigation }) => {
           </View>
         </View>
 
+        <View style={styles.entryHero}>
+          <Text style={styles.entryHeroLabel}>Entry price</Text>
+          <Text style={styles.entryHeroValue}>{formatSignalPrice(item.entry_price, item.symbol)}</Text>
+        </View>
+        {item.title ? <Text style={styles.setupTitle} numberOfLines={2}>{item.title}</Text> : null}
         <View style={styles.priceRow}>
           <View style={styles.priceCol}>
-            <Text style={styles.priceLabel}>ENTRY</Text>
-            <Text style={styles.priceValue}>{formatSignalPrice(item.entry_price, item.symbol)}</Text>
-          </View>
-          <View style={styles.priceDivider} />
-          <View style={styles.priceCol}>
-            <Text style={styles.priceLabel}>TAKE PROFIT</Text>
+            <Text style={styles.priceLabel}>Take profit</Text>
             <Text style={[styles.priceValue, { color: COLORS.green }]}>{formatSignalPrice(item.take_profit, item.symbol)}</Text>
           </View>
           <View style={styles.priceDivider} />
           <View style={styles.priceCol}>
-            <Text style={styles.priceLabel}>STOP LOSS</Text>
+            <Text style={styles.priceLabel}>Stop loss</Text>
             <Text style={[styles.priceValue, { color: COLORS.red }]}>{formatSignalPrice(item.stop_loss, item.symbol)}</Text>
           </View>
         </View>
@@ -138,7 +130,7 @@ export const SignalListScreen = ({ navigation }) => {
               {item.status?.toUpperCase() || 'PENDING'}
             </Text>
           </View>
-          
+
           {item.result && item.result !== 'pending' && (
             <View style={[styles.resultPill, { backgroundColor: isWin ? 'rgba(0,200,83,0.12)' : isLoss ? 'rgba(255,68,68,0.12)' : 'rgba(33,150,243,0.12)' }]}>
               <Text style={[styles.resultPillText, { color: isWin ? COLORS.green : isLoss ? COLORS.red : COLORS.blue }]}>
@@ -146,7 +138,7 @@ export const SignalListScreen = ({ navigation }) => {
               </Text>
             </View>
           )}
-          
+
           {item.pips_result != null && (
             <Text style={[styles.pipsText, { color: item.pips_result >= 0 ? COLORS.green : COLORS.red }]}>
               {item.pips_result >= 0 ? '+' : ''}{item.pips_result} pips
@@ -165,15 +157,15 @@ export const SignalListScreen = ({ navigation }) => {
         </TouchableOpacity>
       )}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catList}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.catChip, !selectedCategory && styles.catChipActive]}
           onPress={() => setSelectedCategory(null)}
         >
           <Text style={[styles.catText, !selectedCategory && styles.catTextActive]}>All Markets</Text>
         </TouchableOpacity>
         {categories?.map(c => (
-          <TouchableOpacity 
-            key={c.id} 
+          <TouchableOpacity
+            key={c.id}
             style={[styles.catChip, selectedCategory === c.id && styles.catChipActive]}
             onPress={() => setSelectedCategory(c.id)}
           >
@@ -241,10 +233,10 @@ export const SignalListScreen = ({ navigation }) => {
 
   return (
     <AnimatedScreen style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + 15 }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="chart-line-variant" size={24} color={COLORS.gold} /><Text style={styles.headerTitle}>Market Signals</Text></View>
-        <Text style={styles.headerSub}>{filteredItems.length} signals shown</Text>
-      </View>
+      <TourTarget id="signals-header" style={[styles.header, { paddingTop: insets.top + 15 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="chart-line-variant" size={24} color={COLORS.gold} /><Text style={styles.headerTitle}>Signals</Text></View>
+        <Text style={styles.headerSub}>Published trading setups · {filteredItems.length} {filteredItems.length === 1 ? 'signal' : 'signals'}</Text>
+      </TourTarget>
 
       <FlatList
         data={filteredItems}
@@ -252,8 +244,8 @@ export const SignalListScreen = ({ navigation }) => {
         renderItem={renderSignal}
         ListHeaderComponent={renderHeader}
         ListEmptyComponent={renderEmpty}
-        ListFooterComponent={filteredItems.length > 0 ? <RiskDisclaimer style={{ marginTop: 16 }} /> : null}
-        contentContainerStyle={styles.list}
+        ListFooterComponent={filteredItems.length > 0 ? <RiskDisclaimer compact style={{ marginTop: 16 }} /> : null}
+        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 110 }]}
         showsVerticalScrollIndicator={false}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
@@ -263,20 +255,20 @@ export const SignalListScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  
+
   header: { paddingHorizontal: 20, paddingBottom: 16, backgroundColor: '#12161A', borderBottomWidth: 1, borderColor: COLORS.border },
   headerTitle: { fontSize: 26, color: COLORS.white, fontWeight: '800' },
   headerSub: { fontSize: 13, color: COLORS.grey, marginTop: 2, fontWeight: '500' },
-  
+
   catContainer: { paddingVertical: 16 },
   catList: { paddingHorizontal: 16, gap: 10 },
   catChip: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 24, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
   catChipActive: { backgroundColor: COLORS.goldMuted, borderColor: COLORS.gold },
   catText: { fontSize: 13, color: COLORS.grey, fontWeight: '600' },
   catTextActive: { color: COLORS.gold, fontWeight: '700' },
-  
+
   list: { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 100 },
 
   card: { backgroundColor: COLORS.card, borderRadius: 16, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: COLORS.border, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 5 },
@@ -287,7 +279,7 @@ const styles = StyleSheet.create({
   symbolText: { fontSize: 12, color: COLORS.gold, fontWeight: '800' },
   cardTitle: { fontSize: 14, color: COLORS.white, fontWeight: '700' },
   cardTime: { fontSize: 11, color: COLORS.grey, marginTop: 2 },
-  
+
   directionBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, borderWidth: 1 },
   directionText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
 
@@ -315,3 +307,44 @@ const styles = StyleSheet.create({
 
 
 
+
+const styles = StyleSheet.create({
+  ...baseStyles,
+  setupTitle: { color: '#A2ABB3', fontSize: 11, lineHeight: 16, marginBottom: 12 },
+  container: { flex: 1, backgroundColor: '#0B0D10' },
+  header: { paddingHorizontal: 20, paddingBottom: 16, backgroundColor: '#0B0D10' },
+  headerTitle: { color: '#F0F2F4', fontSize: 23, fontWeight: '600' },
+  headerSub: { color: '#79838C', fontSize: 11, marginTop: 7 },
+  list: { flexGrow: 1, paddingHorizontal: 18 },
+  catContainer: { paddingTop: 5, paddingBottom: 18 },
+  catList: { gap: 22 },
+  catChip: { paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  catChipActive: { borderBottomColor: COLORS.gold },
+  catText: { fontSize: 12, color: '#8E979F', fontWeight: '500' },
+  catTextActive: { color: '#F0F2F4', fontWeight: '600' },
+  card: { backgroundColor: '#15191D', borderRadius: 22, padding: 18, marginBottom: 12, borderWidth: 1, borderColor: '#272D32' },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 17 },
+  symbolBadge: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#22272C', alignItems: 'center', justifyContent: 'center' },
+  cardTitle: { color: '#F0F2F4', fontSize: 16, fontWeight: '600' },
+  cardTime: { color: '#79838C', fontSize: 10, marginTop: 4 },
+  directionBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 5 },
+  directionText: { fontSize: 10, fontWeight: '600' },
+  priceRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 13, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#272D32' },
+  priceCol: { flex: 1, alignItems: 'flex-start' },
+  priceDivider: { width: 1, backgroundColor: '#272D32', marginRight: 12 },
+  priceLabel: { color: '#87919A', fontSize: 10, marginBottom: 5 },
+  priceValue: { color: '#F0F2F4', fontSize: 16, fontWeight: '500' },
+  cardFooter: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
+  statusDot: { width: 5, height: 5, borderRadius: 3 },
+  statusText: { fontSize: 9, fontWeight: '500', letterSpacing: 0.6 },
+  resultPill: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 4 },
+  resultPillText: { fontSize: 9, fontWeight: '600' },
+  pipsText: { fontSize: 12, fontWeight: '600', marginLeft: 'auto' },
+  emptyIconBg: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  floatingStar: { display: 'none' },
+  emptyTitle: { color: '#F0F2F4', fontSize: 17, fontWeight: '600', marginBottom: 8 },
+  entryHero: { marginBottom: 13 },
+  entryHeroLabel: { color: '#87919A', fontSize: 10, marginBottom: 3 },
+  entryHeroValue: { color: '#F0F2F4', fontSize: 32, fontWeight: '400', letterSpacing: -0.8 },
+
+});

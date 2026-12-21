@@ -1,3 +1,6 @@
+import { TourTarget } from '../../components/common/InteractiveTourGuide';
+import { NoticeState } from '../../components/common/NoticeState';
+import { PageIntro } from '../../components/common/PageIntro';
 import React, { useEffect, useState, useMemo } from 'react';
 import { 
   View, 
@@ -7,31 +10,31 @@ import {
   RefreshControl, 
   TouchableOpacity, 
   TextInput 
-} from 'react-native';
+} from '../../theme/native';
 import { useDispatch, useSelector } from 'react-redux';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Icon from '../../theme/Icon';
+import { useContentInsets } from '../../hooks/useContentInsets';
 import { fetchCourses, fetchCategories } from '../../store/educationSlice';
 import { useCurrency } from '../../context/CurrencyContext';
 import { Skeleton } from '../../components/common/Skeleton';
 
 const THEME = {
-  bg: '#0B0E11',
-  card: '#181A20',
+  bg: '#0B0D10',
+  card: '#15191D',
   cardHover: '#20242D',
   border: '#262D35',
   borderLight: '#333D47',
-  gold: '#FCD535',
-  goldMuted: 'rgba(252, 213, 53, 0.12)',
-  goldGlow: 'rgba(252, 213, 53, 0.25)',
+  gold: '#D8B459',
+  goldMuted: 'rgba(216,180,89, 0.12)',
+  goldGlow: 'rgba(216,180,89, 0.25)',
   white: '#EAECEF',
   silver: '#B7BDC6',
   grey: '#848E9C',
-  green: '#0ECB81',
+  green: '#36B889',
   greenMuted: 'rgba(14, 203, 129, 0.12)',
   orange: '#F6A609',
   orangeMuted: 'rgba(246, 166, 9, 0.12)',
-  red: '#F6465D',
+  red: '#E46B71',
   redMuted: 'rgba(246, 70, 93, 0.12)',
   primaryBlue: '#3875F6'
 };
@@ -44,9 +47,9 @@ const DIFFICULTY_CONFIG = {
 };
 
 export const EducationScreen = ({ navigation }) => {
-  const insets = useSafeAreaInsets();
+  const insets = useContentInsets();
   const dispatch = useDispatch();
-  const { courses, categories, isLoading } = useSelector(s => s.education);
+  const { courses, categories, isLoading, error } = useSelector(s => s.education);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedDifficulty, setSelectedDifficulty] = useState('all');
@@ -129,6 +132,10 @@ export const EducationScreen = ({ navigation }) => {
       );
     }
 
+    if (error) {
+      return <NoticeState icon="cloud-off-outline" title="Courses could not be loaded" message="Check your connection and try again." actionLabel="Refresh academy" onAction={onRefresh} />;
+    }
+
     if (isFiltered) {
       return (
         <View style={styles.emptyContainer}>
@@ -150,14 +157,12 @@ export const EducationScreen = ({ navigation }) => {
     return (
       <View style={styles.emptyContainer}>
         <View style={styles.emptyIconBg}>
-          <Icon name="school-outline" size={48} color={THEME.gold} />
-          <View style={styles.floatingBadge}>
-            <Icon name="sparkles" size={16} color={THEME.gold} />
-          </View>
+          <Icon name="school-outline" size={26} color={THEME.gold} />
+
         </View>
-        <Text style={styles.emptyTitle}>Academy Launching Soon</Text>
+        <Text style={styles.emptyTitle}>Your next lesson starts here</Text>
         <Text style={styles.emptyDesc}>
-          Our market analysts and pro traders are preparing institutional-grade trading masterclasses for you.
+          New courses will appear here when they are published.
         </Text>
         <TouchableOpacity style={styles.reloadButton} onPress={onRefresh} activeOpacity={0.8}>
           <Icon name="refresh" size={16} color={THEME.white} style={{ marginRight: 6 }} />
@@ -172,26 +177,18 @@ export const EducationScreen = ({ navigation }) => {
       <ScrollView 
         contentContainerStyle={[
           styles.content, 
-          { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 40 }
+          { paddingTop: 12, paddingBottom: insets.bottom + 115 }
         ]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={THEME.gold} />}
       >
-        {/* Header Title Section */}
         <View style={styles.header}>
-          <View style={styles.headerBadge}>
-            <Icon name="school-outline" size={14} color={THEME.gold} style={{ marginRight: 5 }} />
-            <Text style={styles.headerBadgeText}>KTS TRADING ACADEMY</Text>
-          </View>
-          <Text style={styles.headerTitle}>Master The Markets</Text>
-          <Text style={styles.headerSubtitle}>
-            Accelerate your trading with professional courses, strategies & video lessons.
-          </Text>
+          <PageIntro eyebrow="LEARN WITH KTS" title="Trading academy" description="Build your knowledge with courses, strategies and video lessons." />
         </View>
 
         {/* Search Bar */}
         <View style={styles.searchWrapper}>
-          <View style={styles.searchBar}>
+          <TourTarget id="academy-search" style={styles.searchBar}>
             <Icon name="magnify" size={20} color={THEME.grey} style={styles.searchIcon} />
             <TextInput
               style={styles.searchInput}
@@ -206,7 +203,7 @@ export const EducationScreen = ({ navigation }) => {
                 <Icon name="close-circle" size={18} color={THEME.grey} />
               </TouchableOpacity>
             )}
-          </View>
+          </TourTarget>
         </View>
 
         {/* Category Selector Chips */}
@@ -310,7 +307,7 @@ export const EducationScreen = ({ navigation }) => {
           <View style={styles.sectionHeader}>
             <View>
               <Text style={styles.sectionTitle}>
-                {selectedCategory === 'all' ? 'Featured Masterclasses' : 'Category Courses'}
+                {selectedCategory === 'all' ? 'Course library' : 'Category Courses'}
               </Text>
               <Text style={styles.sectionSubtitle}>
                 {filteredCourses.length} {filteredCourses.length === 1 ? 'course' : 'courses'} available
@@ -405,244 +402,232 @@ export const EducationScreen = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: { 
-    flex: 1, 
-    backgroundColor: THEME.bg 
+  container: {
+    flex: 1,
+    backgroundColor: THEME.bg,
   },
-  content: { 
-    flexGrow: 1 
+  content: {
+    flexGrow: 1,
   },
-  
+
   // Header Section
-  header: { 
-    paddingHorizontal: 20, 
-    marginBottom: 16 
+  header: {
+    paddingHorizontal: 20,
+    marginBottom: 0,
   },
   headerBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: THEME.goldMuted,
-    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: THEME.goldGlow
+    borderColor: THEME.goldGlow,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    paddingHorizontal: 0,
+    marginBottom: 12,
   },
-  headerBadgeText: {
-    color: THEME.gold,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8
-  },
-  headerTitle: { 
-    fontSize: 26, 
-    color: THEME.white, 
-    fontWeight: '800', 
+  headerBadgeText: { color: THEME.gold, fontSize: 10, fontWeight: '500', letterSpacing: 1 },
+  headerTitle: {
     marginBottom: 6,
-    letterSpacing: -0.3
+    fontSize: 24,
+    lineHeight: 31,
+    fontWeight: '600',
+    color: '#F0F2F4',
+    letterSpacing: -0.4,
   },
-  headerSubtitle: { 
-    fontSize: 13, 
-    color: THEME.silver, 
-    lineHeight: 19 
-  },
+  headerSubtitle: { fontSize: 13, color: '#87939D', lineHeight: 21 },
 
   // Search Bar
   searchWrapper: {
     paddingHorizontal: 20,
-    marginBottom: 16
+    marginBottom: 20,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: THEME.card,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: THEME.border,
     paddingHorizontal: 14,
-    height: 46
+    borderColor: '#283038',
+    borderWidth: 0,
+    borderRadius: 10,
+    height: 46,
+    backgroundColor: '#151A20',
   },
   searchIcon: {
-    marginRight: 10
+    marginRight: 10,
   },
   searchInput: {
     flex: 1,
     color: THEME.white,
-    fontSize: 14,
-    paddingVertical: 0
+    paddingVertical: 0,
+    fontSize: 12,
   },
-  
+
   // Category Scroll
   categorySection: {
-    marginBottom: 12
+    marginBottom: 8,
   },
-  catScrollContent: { 
-    paddingHorizontal: 20, 
+  catScrollContent: {
+    paddingHorizontal: 20,
     gap: 8,
     alignItems: 'center',
-    height: 42
+    height: 38,
   },
-  catChip: { 
+  catChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14, 
     height: 36,
-    borderRadius: 18, 
-    borderWidth: 1, 
-    borderColor: THEME.border, 
-    backgroundColor: THEME.card, 
-    justifyContent: 'center' 
+    borderColor: THEME.border,
+    justifyContent: 'center',
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    borderRadius: 8,
+    paddingHorizontal: 13,
   },
-  catChipActive: {
-    borderColor: THEME.gold,
-    backgroundColor: THEME.goldMuted
-  },
-  catText: { 
-    fontSize: 13, 
-    fontWeight: '600',
-    color: THEME.silver
-  },
+  catChipActive: { borderColor: THEME.gold, backgroundColor: '#292820' },
+  catText: { color: THEME.silver, fontSize: 12, fontWeight: '500' },
   catTextActive: {
     color: THEME.gold,
-    fontWeight: '700'
+    fontWeight: '700',
   },
 
   // Difficulty Filter
   difficultySection: {
-    marginBottom: 20
+    marginBottom: 26,
   },
   diffScrollContent: {
     paddingHorizontal: 20,
     gap: 6,
     alignItems: 'center',
-    height: 32
+    height: 30,
   },
   diffChip: {
     paddingHorizontal: 12,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'transparent',
-    borderWidth: 1,
     borderColor: THEME.border,
     alignItems: 'center',
-    justifyContent: 'center'
+    justifyContent: 'center',
+    borderRadius: 8,
+    borderWidth: 0,
+    height: 28,
+    backgroundColor: '#14191E',
   },
   diffChipActive: {
     borderColor: THEME.gold,
-    backgroundColor: THEME.goldMuted
+    backgroundColor: '#2B2921',
   },
   diffText: {
-    fontSize: 11,
     color: THEME.grey,
-    fontWeight: '600'
+    fontSize: 10,
+    fontWeight: '400',
   },
-  
+
   // Courses Section
-  coursesSection: { 
-    paddingHorizontal: 20 
+  coursesSection: {
+    paddingHorizontal: 20,
   },
-  sectionHeader: { 
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    alignItems: 'center', 
-    marginBottom: 14 
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
   },
-  sectionTitle: { 
-    fontSize: 17, 
-    color: THEME.white, 
-    fontWeight: '700' 
+  sectionTitle: {
+    color: THEME.white,
+    fontSize: 15,
+    fontWeight: '500',
   },
   sectionSubtitle: {
     fontSize: 12,
     color: THEME.grey,
-    marginTop: 2
+    marginTop: 2,
   },
   clearFiltersText: {
     fontSize: 12,
     color: THEME.gold,
-    fontWeight: '600'
+    fontWeight: '600',
   },
-  
+
   // Course Card
-  courseCard: { 
-    backgroundColor: THEME.card, 
-    borderRadius: 16, 
-    padding: 16, 
-    marginBottom: 14, 
-    borderWidth: 1, 
-    borderColor: THEME.border, 
-    shadowColor: '#000', 
-    shadowOffset: { width: 0, height: 4 }, 
-    shadowOpacity: 0.3, 
-    shadowRadius: 8, 
-    elevation: 4 
+  courseCard: {
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowRadius: 8,
+    borderColor: '#283038',
+    marginBottom: 14,
+    backgroundColor: '#14191E',
+    borderWidth: 0,
+    borderRadius: 14,
+    shadowOpacity: 0,
+    elevation: 0,
+    padding: 18,
   },
-  cardHeaderRow: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10 
+    marginBottom: 10,
   },
   badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     flex: 1,
-    marginRight: 8
+    marginRight: 8,
   },
-  diffBadge: { 
+  diffBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
-    borderWidth: 1
+    borderWidth: 1,
   },
   diffBadgeText: {
     fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.4
+    fontWeight: '600',
+    letterSpacing: 0.4,
   },
   catBadge: {
     backgroundColor: 'rgba(255,255,255,0.06)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
-    maxWidth: 120
+    maxWidth: 120,
   },
   catBadgeText: {
     color: THEME.silver,
     fontSize: 10,
-    fontWeight: '600'
+    fontWeight: '600',
   },
-  priceTag: { 
-    backgroundColor: THEME.goldMuted, 
-    paddingHorizontal: 8, 
-    paddingVertical: 3, 
-    borderRadius: 6, 
-    borderWidth: 1, 
-    borderColor: 'rgba(252, 213, 53, 0.3)' 
+  priceTag: {
+    backgroundColor: THEME.goldMuted,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(216,180,89, 0.3)',
   },
-  priceText: { 
-    fontSize: 11, 
-    color: THEME.gold, 
-    fontWeight: '800' 
+  priceText: {
+    fontSize: 11,
+    color: THEME.gold,
+    fontWeight: '600',
   },
-  
-  courseTitle: { 
-    fontSize: 16, 
-    color: THEME.white, 
-    fontWeight: '700', 
-    marginBottom: 6, 
-    lineHeight: 22 
+
+  courseTitle: {
+    color: THEME.white,
+    marginBottom: 6,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '500',
   },
-  courseDesc: { 
-    fontSize: 13, 
-    color: THEME.silver, 
-    lineHeight: 19,
-    marginBottom: 12 
+  courseDesc: {
+    marginBottom: 12,
+    color: '#87939D',
+    fontSize: 12,
+    lineHeight: 20,
   },
 
   cardFooter: {
@@ -651,74 +636,80 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.05)'
+    borderTopColor: 'rgba(255,255,255,0.05)',
   },
   metaItems: {
     flexDirection: 'row',
-    alignItems: 'center'
+    alignItems: 'center',
   },
   metaItem: {
     flexDirection: 'row',
-    alignItems: 'center'
+    alignItems: 'center',
   },
   metaText: {
     fontSize: 12,
     color: THEME.grey,
-    fontWeight: '500'
+    fontWeight: '500',
   },
   metaDot: {
     color: THEME.border,
     marginHorizontal: 8,
-    fontSize: 12
+    fontSize: 12,
   },
   startBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4
+    gap: 4,
   },
   startBtnText: {
     fontSize: 12,
     color: THEME.gold,
-    fontWeight: '700'
+    fontWeight: '700',
   },
 
   // Empty State
-  emptyContainer: { 
-    alignItems: 'center', 
-    justifyContent: 'center', 
-    paddingVertical: 50, 
-    paddingHorizontal: 20 
+  emptyContainer: {
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    alignItems: 'flex-start',
+    padding: 22,
+    paddingVertical: 26,
+    backgroundColor: '#13181D',
+    borderRadius: 14,
+    marginTop: 8,
   },
-  emptyIconBg: { 
-    width: 80, 
-    height: 80, 
-    borderRadius: 40, 
-    backgroundColor: THEME.goldMuted, 
-    alignItems: 'center', 
-    justifyContent: 'center', 
-    marginBottom: 20, 
-    position: 'relative', 
-    borderWidth: 1, 
-    borderColor: 'rgba(252, 213, 53, 0.25)' 
+  emptyIconBg: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    borderColor: 'rgba(216,180,89, 0.25)',
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    marginBottom: 18,
+    backgroundColor: '#24261F',
+    borderWidth: 0,
   },
-  floatingBadge: { 
-    position: 'absolute', 
-    top: 2, 
-    right: 2 
+  floatingBadge: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
   },
-  emptyTitle: { 
-    fontSize: 20, 
-    color: THEME.white, 
-    fontWeight: '800', 
-    marginBottom: 8 
+  emptyTitle: {
+    color: THEME.white,
+    marginBottom: 8,
+    fontSize: 17,
+    lineHeight: 23,
+    textAlign: 'left',
+    fontWeight: '500',
   },
-  emptyDesc: { 
-    fontSize: 13, 
-    color: THEME.grey, 
-    textAlign: 'center', 
-    lineHeight: 20, 
-    paddingHorizontal: 15,
-    marginBottom: 20
+  emptyDesc: {
+    color: THEME.grey,
+    fontSize: 12,
+    lineHeight: 20,
+    textAlign: 'left',
+    paddingHorizontal: 0,
+    marginBottom: 20,
   },
   resetButton: {
     flexDirection: 'row',
@@ -726,33 +717,31 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.gold,
     paddingHorizontal: 18,
     paddingVertical: 10,
-    borderRadius: 20,
     shadowColor: THEME.gold,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
     shadowRadius: 6,
-    elevation: 3
+    borderRadius: 10,
+    shadowOpacity: 0,
+    elevation: 0,
   },
   resetButtonText: {
     color: THEME.bg,
     fontSize: 13,
-    fontWeight: '700'
+    fontWeight: '700',
   },
   reloadButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: THEME.card,
-    borderWidth: 1,
     borderColor: THEME.border,
-    paddingHorizontal: 18,
+    backgroundColor: '#20272E',
+    borderWidth: 0,
+    borderRadius: 8,
+    paddingHorizontal: 13,
     paddingVertical: 10,
-    borderRadius: 20
   },
   reloadButtonText: {
     color: THEME.white,
-    fontSize: 13,
-    fontWeight: '600'
-  }
+    fontSize: 11,
+    fontWeight: '500',
+  },
 });
-
-

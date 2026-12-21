@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from '../../theme/native';
 import { useDispatch, useSelector } from 'react-redux';
-import { COLORS } from '../../theme/colors';
+import { COLORS } from '../../theme/darkTheme';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { SPACING } from '../../theme/spacing';
 import { Card } from '../../components/common/Card';
@@ -79,17 +79,36 @@ export const PaymentPlansScreen = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.black },
-  content: { padding: SPACING.screen, paddingBottom: 40 },
-  header: { alignItems: 'center', marginBottom: SPACING.xl },
-  title: { ...TYPOGRAPHY.h2, color: COLORS.white },
-  subtitle: { ...TYPOGRAPHY.body2, color: COLORS.silver, marginTop: 8 },
-  planCard: { marginBottom: SPACING.lg, borderWidth: 1.5, borderColor: COLORS.darkBorder, overflow: 'hidden' },
+  content: {
+    padding: 20,
+    paddingBottom: 132,
+  },
+  header: { alignItems: 'flex-start', marginBottom: 28 },
+  title: {
+    ...TYPOGRAPHY.h2,
+    color: '#F0F2F4',
+    fontSize: 22,
+    lineHeight: 29,
+    fontWeight: '600',
+    letterSpacing: -0.4,
+  },
+  subtitle: { ...TYPOGRAPHY.body2, marginTop: 8, color: '#87939D', lineHeight: 21 },
+  planCard: {
+    overflow: 'hidden',
+    backgroundColor: '#15191D',
+    borderColor: '#283038',
+    borderWidth: 1,
+    borderRadius: 18,
+    shadowOpacity: 0,
+    elevation: 0,
+    marginBottom: 18,
+  },
   planCardActive: { borderColor: COLORS.gold },
   popularBadge: { backgroundColor: COLORS.gold, paddingVertical: 4, alignItems: 'center' },
   popularText: { ...TYPOGRAPHY.caption, color: COLORS.black, fontWeight: '700' },
-  planName: { ...TYPOGRAPHY.h3, marginTop: SPACING.md },
+  planName: { ...TYPOGRAPHY.h3, marginTop: SPACING.md, fontSize: 19, fontWeight: '600' },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: SPACING.sm },
-  price: { ...TYPOGRAPHY.h1, color: COLORS.white },
+  price: { ...TYPOGRAPHY.h1, color: COLORS.white, fontSize: 30, fontWeight: '500' },
   period: { ...TYPOGRAPHY.body2, color: COLORS.grey },
   features: { marginTop: SPACING.lg },
   featureRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
@@ -97,9 +116,34 @@ const styles = StyleSheet.create({
   feature: { ...TYPOGRAPHY.body2, color: COLORS.silver },
   selectedIndicator: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 3 },
   statusCard: { marginBottom: SPACING.lg },
-  statusText: { ...TYPOGRAPHY.body1, color: COLORS.silver, textAlign: 'center', marginBottom: SPACING.xl },
-  errorText: { ...TYPOGRAPHY.body2, color: COLORS.error, textAlign: 'center', marginBottom: SPACING.lg },
-  noticeCard: { marginBottom: SPACING.lg, borderColor: COLORS.gold, borderWidth: 1 },
-  noticeTitle: { ...TYPOGRAPHY.h4, color: COLORS.gold, marginBottom: SPACING.sm },
+  statusText: {
+    ...TYPOGRAPHY.body1,
+    color: COLORS.silver,
+    textAlign: 'center',
+    marginBottom: SPACING.xl,
+  },
+  errorText: {
+    ...TYPOGRAPHY.body2,
+    color: COLORS.error,
+    textAlign: 'center',
+    marginBottom: SPACING.lg,
+  },
+  noticeCard: {
+    marginBottom: SPACING.lg,
+    borderColor: '#283038',
+    backgroundColor: '#14191E',
+    borderWidth: 0,
+    borderRadius: 14,
+    shadowOpacity: 0,
+    elevation: 0,
+    padding: 20,
+  },
+  noticeTitle: {
+    ...TYPOGRAPHY.h4,
+    color: COLORS.gold,
+    marginBottom: SPACING.sm,
+    fontSize: 16,
+    fontWeight: '500',
+  },
   noticeText: { ...TYPOGRAPHY.body2, color: COLORS.silver },
 });

@@ -1,7 +1,9 @@
 import client from './client';
 
 export const botApi = {
-  getBot: () => client.get('/bot'),
+  // Authenticated endpoint is required so the API can evaluate this user's
+  // approved account request and return the correct locked/unlocked state.
+  getBot: () => client.get('/bots'),
   getBotTrades: (params) => client.get('/bot/trades', { params }),
   toggleAutoTrade: () => client.post('/bot/toggle'),
   updateBot: (data) => client.put('/bot', data),

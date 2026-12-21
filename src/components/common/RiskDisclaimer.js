@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { View, Text, StyleSheet } from '../../theme/native';
+import Icon from '../../theme/Icon';
 import { COLORS } from '../../theme/colors';
 
 export const RiskDisclaimer = ({ style, compact = false }) => {

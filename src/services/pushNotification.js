@@ -7,6 +7,12 @@ import client from '../api/client';
 
 let messaging = null;
 
+const debugLog = (...args) => {
+  if (typeof __DEV__ !== 'undefined' && __DEV__) {
+    console.log(...args);
+  }
+};
+
 const navigateFromNotification = (navigation, data = {}) => {
   if (data.type === 'partner_approved') {
     store.dispatch(loadProfile());
@@ -26,7 +32,7 @@ try {
   const fm = require('@react-native-firebase/messaging');
   messaging = fm.default || fm;
 } catch (e) {
-  console.log('[Push] Firebase Messaging not available:', e.message);
+  debugLog('[Push] Firebase Messaging not available:', e.message);
 }
 
 export async function requestNotificationPermission() {
@@ -43,7 +49,7 @@ export async function requestNotificationPermission() {
           buttonNegative: 'Deny',
         });
         if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-          console.log('[Push] Android POST_NOTIFICATIONS denied');
+          debugLog('[Push] Android POST_NOTIFICATIONS denied');
           Alert.alert(
             'Enable notifications',
             'Notifications are currently blocked. Open KTS Markets app settings and allow notifications to receive signals and account updates.',
@@ -56,12 +62,12 @@ export async function requestNotificationPermission() {
         }
       }
     } catch (e) {
-      console.log('[Push] Android permission error:', e);
+      debugLog('[Push] Android permission error:', e);
     }
   }
 
   if (!messaging) {
-    console.log('[Push] Firebase messaging not initialized');
+    debugLog('[Push] Firebase messaging not initialized');
     return false;
   }
 
@@ -78,17 +84,17 @@ export async function requestNotificationPermission() {
       authStatus === 1 || // AUTHORIZED
       authStatus === 2;   // PROVISIONAL
 
-    console.log('[Push] Permission status:', authStatus, 'enabled:', enabled);
+    debugLog('[Push] Permission status:', authStatus, 'enabled:', enabled);
     return enabled;
   } catch (e) {
-    console.log('[Push] Firebase permission error:', e);
+    debugLog('[Push] Firebase permission error:', e);
     return false;
   }
 }
 
 export async function getFCMToken() {
   if (!messaging) {
-    console.log('[Push] No messaging instance');
+    debugLog('[Push] No messaging instance');
     return null;
   }
 
@@ -97,10 +103,10 @@ export async function getFCMToken() {
       await messaging().registerDeviceForRemoteMessages();
     }
     const token = await messaging().getToken();
-    console.log('[Push] FCM Token:', token ? token.substring(0, 20) + '...' : 'null');
+    debugLog('[Push] FCM token received:', Boolean(token));
     return token;
   } catch (e) {
-    console.log('[Push] FCM token error:', e);
+    debugLog('[Push] FCM token error:', e);
     return null;
   }
 }
@@ -109,7 +115,7 @@ export async function registerDeviceWithBackend() {
   try {
     const fcmToken = await getFCMToken();
     if (!fcmToken) {
-      console.log('[Push] No FCM token, skipping registration');
+      debugLog('[Push] No FCM token, skipping registration');
       return;
     }
 
@@ -120,23 +126,23 @@ export async function registerDeviceWithBackend() {
       os_version: Platform.Version.toString(),
     });
 
-    console.log('[Push] Device registered successfully');
+    debugLog('[Push] Device registered successfully');
   } catch (e) {
-    console.log('[Push] Device registration error:', e.message || e);
+    debugLog('[Push] Device registration error:', e.message || e);
   }
 }
 
 export function setupNotificationListeners(navigation) {
   if (!messaging) {
-    console.log('[Push] No messaging, skipping listeners');
+    debugLog('[Push] No messaging, skipping listeners');
     return () => {};
   }
 
-  console.log('[Push] Setting up notification listeners');
+  debugLog('[Push] Setting up notification listeners');
 
   // Foreground messages
   const unsubscribeForeground = messaging().onMessage(async remoteMessage => {
-    console.log('[Push] Foreground notification:', JSON.stringify(remoteMessage).substring(0, 200));
+    debugLog('[Push] Foreground notification received');
 
     const title = remoteMessage.notification?.title || remoteMessage.data?.title;
     const body = remoteMessage.notification?.body || remoteMessage.data?.body;
@@ -160,7 +166,7 @@ export function setupNotificationListeners(navigation) {
         try {
           await NativeModules.KtsNotification.display(title, body);
         } catch (notificationError) {
-          console.log('[Push] Foreground system notification error:', notificationError);
+          debugLog('[Push] Foreground system notification error:', notificationError);
           Alert.alert(title, body, [{ text: 'Open', onPress: openNotificationDestination }]);
         }
       } else {
@@ -171,7 +177,7 @@ export function setupNotificationListeners(navigation) {
 
   // Background/quit tap handler
   const unsubscribeOpened = messaging().onNotificationOpenedApp(remoteMessage => {
-    console.log('[Push] Notification opened:', remoteMessage);
+    debugLog('[Push] Notification opened');
     const data = remoteMessage.data || {};
 
     navigateFromNotification(navigation, data);
@@ -181,7 +187,7 @@ export function setupNotificationListeners(navigation) {
   let isActive = true;
   messaging().getInitialNotification().then(remoteMessage => {
     if (remoteMessage && isActive) {
-      console.log('[Push] Quit state notification:', remoteMessage);
+      debugLog('[Push] Quit state notification received');
       const data = remoteMessage.data || {};
       setTimeout(() => {
         navigateFromNotification(navigation, data);
@@ -191,7 +197,7 @@ export function setupNotificationListeners(navigation) {
 
   // Token refresh
   const unsubscribeTokenRefresh = messaging().onTokenRefresh(async newToken => {
-    console.log('[Push] Token refreshed');
+    debugLog('[Push] Token refreshed');
     try {
       await client.post('/device/register', {
         fcm_token: newToken,
@@ -200,7 +206,7 @@ export function setupNotificationListeners(navigation) {
         os_version: Platform.Version.toString(),
       });
     } catch (e) {
-      console.log('[Push] Token refresh error:', e);
+      debugLog('[Push] Token refresh error:', e);
     }
   });
 

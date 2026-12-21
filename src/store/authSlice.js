@@ -1,6 +1,13 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { authApi } from '../api/auth';
 import { storage } from '../utils/storage';
+import { normalizeReferralCode } from '../utils/referralCode';
+
+// Both Google entry points and email signup must retain Play install attribution.
+const withSignupReferral = async data => {
+  const code = normalizeReferralCode(data.referral_code) || normalizeReferralCode(await storage.getPendingReferralCode());
+  return code ? {...data, referral_code: code} : data;
+};
 
 export const login = createAsyncThunk('auth/login', async (data, { rejectWithValue }) => {
   try {
@@ -11,14 +18,14 @@ export const login = createAsyncThunk('auth/login', async (data, { rejectWithVal
 
 export const googleLogin = createAsyncThunk('auth/googleLogin', async (googleData, { rejectWithValue }) => {
   try {
-    const res = await authApi.googleAuth(googleData);
+    const res = await authApi.googleAuth(await withSignupReferral(googleData));
     return res.data;
   } catch (e) { return rejectWithValue(e.message); }
 });
 
 export const register = createAsyncThunk('auth/register', async (data, { rejectWithValue }) => {
   try {
-    const res = await authApi.register(data);
+    const res = await authApi.register(await withSignupReferral(data));
     return res.data;
   } catch (e) { return rejectWithValue(e.message); }
 });
@@ -138,17 +145,12 @@ const authSlice = createSlice({
         s.isLoading = false;
         s.error = null;
         const d = a.payload.data || a.payload;
-        const { token, user, requires_otp, requires_security_code } = d;
+        const { token, user, requires_otp } = d;
         if (requires_otp) {
           s.isOtpPending = true;
           s.user = d.user;
           s.pendingEmail = d.user?.email || d.email || null;
           if (d.otp) s.pendingOtp = d.otp;
-        }
-        else if (requires_security_code) {
-          s.isSecurityCodePending = true;
-          s.securityChallengeToken = d.challenge_token;
-          s.user = d.user;
         }
         else if (token) { s.token = token; s.user = user; s.isLoggedIn = true; storage.setToken(token); storage.setUser(user); }
       })
@@ -161,6 +163,7 @@ const authSlice = createSlice({
         if (d.token) {
           s.token = d.token; s.user = d.user; s.isLoggedIn = true;
           storage.setToken(d.token); storage.setUser(d.user);
+          storage.clearPendingReferralCode();
         }
       })
       .addCase(googleLogin.rejected, (s, a) => { s.isLoading = false; s.error = a.payload; })
@@ -178,6 +181,7 @@ const authSlice = createSlice({
         } else if (d.token) {
           s.token = d.token; s.user = d.user; s.isLoggedIn = true;
           storage.setToken(d.token); storage.setUser(d.user);
+          storage.clearPendingReferralCode();
         }
       })
       .addCase(register.rejected, (s, a) => { s.isLoading = false; s.error = a.payload; })
@@ -186,12 +190,7 @@ const authSlice = createSlice({
       .addCase(verifyOtp.fulfilled, (s, a) => {
         s.isLoading = false;
         const d = a.payload.data || a.payload;
-        if (d.requires_security_code) {
-          s.isSecurityCodePending = true;
-          s.securityChallengeToken = d.challenge_token;
-          s.isOtpPending = false;
-        }
-        else if (d.token) { s.token = d.token; s.user = d.user; s.isLoggedIn = true; s.isOtpPending = false; storage.setToken(d.token); storage.setUser(d.user); }
+        if (d.token) { s.token = d.token; s.user = d.user; s.isLoggedIn = true; s.isOtpPending = false; storage.setToken(d.token); storage.setUser(d.user); }
       })
       .addCase(verifyOtp.rejected, (s, a) => { s.isLoading = false; s.error = a.payload; })
 
@@ -203,6 +202,7 @@ const authSlice = createSlice({
           s.token = d.token; s.user = d.user; s.isLoggedIn = true;
           s.isEmailVerificationPending = false; s.pendingEmail = null;
           storage.setToken(d.token); storage.setUser(d.user);
+          storage.clearPendingReferralCode();
         }
       })
       .addCase(verifyEmailOtp.rejected, (s, a) => { s.isLoading = false; s.error = a.payload; })

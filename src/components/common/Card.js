@@ -1,8 +1,8 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { COLORS } from '../../theme/colors';
+import { View, Text, TouchableOpacity, StyleSheet } from '../../theme/native';
+import { COLORS } from '../../theme/darkTheme';
 import { TYPOGRAPHY } from '../../theme/typography';
-import { SPACING, RADIUS, SHADOW } from '../../theme/spacing';
+import { SPACING } from '../../theme/spacing';
 
 export const Card = ({ children, style, onPress, title, subtitle }) => {
   const Container = onPress ? TouchableOpacity : View;
@@ -21,14 +21,15 @@ export const Card = ({ children, style, onPress, title, subtitle }) => {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: COLORS.darkCard,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.lg,
-    borderWidth: 1,
-    borderColor: COLORS.darkBorder,
-    ...SHADOW.small,
+    backgroundColor: '#15191D',
+    borderColor: '#283038',
+    borderWidth: 0,
+    borderRadius: 14,
+    shadowOpacity: 0,
+    elevation: 0,
+    padding: 18,
   },
   header: { marginBottom: SPACING.md },
-  title: { ...TYPOGRAPHY.h4, color: COLORS.white },
+  title: { ...TYPOGRAPHY.h4, color: COLORS.white, fontSize: 16, fontWeight: '600' },
   subtitle: { ...TYPOGRAPHY.body3, color: COLORS.grey, marginTop: 2 },
 });
