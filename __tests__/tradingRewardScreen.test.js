@@ -48,6 +48,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => tree?.unmount());
   tree = undefined;
+  jest.useRealTimers();
 });
 
 it('shows no offer or submission controls when the campaign is off', async () => {
@@ -56,6 +57,20 @@ it('shows no offer or submission controls when the campaign is off', async () =>
   expect(text()).toContain('No trading reward is currently available');
   expect(tree.root.findAllByType('TextInput')).toHaveLength(0);
   expect(tree.root.findAllByType('TouchableOpacity')).toHaveLength(0);
+});
+
+it('refreshes a pending approval while the rewards screen stays open', async () => {
+  jest.useFakeTimers();
+  respond({ ...offer, real_account_status: 'pending' });
+  await show();
+  expect(text()).toContain('Your real account is under review');
+  respond({
+    ...offer,
+    real_account_status: 'approved',
+    reward: { amount_cents: 1000, account_number: '47654321', account_server: 'Exness-MT5Real', withdrawals: [] },
+  });
+  await act(async () => { jest.advanceTimersByTime(20000); });
+  expect(text()).toContain('Available to request');
 });
 
 it('submits real account details then shows approval, withdrawal and payout states', async () => {

@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, RefreshControl } from 'react-native';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from '../../theme/native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -24,24 +24,43 @@ export const TradingRewardScreen = () => {
   const [account, setAccount] = useState('');
   const [server, setServer] = useState('');
   const [email, setEmail] = useState('');
+  const requestSequence = useRef(0);
+  const submitting = useRef(false);
+  const reward = data?.reward;
+  const latest = reward?.withdrawals[0];
+  const watchStatus = data?.real_account_status === 'pending'
+    || latest?.status === 'pending' || latest?.status === 'processing';
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  const refresh = useCallback(async (silent = false) => {
+    const sequence = ++requestSequence.current;
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const result = await client.get('/trading-reward');
-      setData(result.data.data);
+      if (requestSequence.current === sequence) setData(result.data.data);
     } catch {
-      setError('Could not load trading rewards. Pull down to retry.');
+      if (!silent && requestSequence.current === sequence) {
+        setError('Could not load trading rewards. Pull down to retry.');
+      }
     } finally {
-      setLoading(false);
+      if (requestSequence.current === sequence) setLoading(false);
     }
   }, []);
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
+  useFocusEffect(useCallback(() => {
+    if (!watchStatus) return undefined;
+    const timer = setInterval(() => {
+      if (!submitting.current) refresh(true);
+    }, 20000);
+    return () => clearInterval(timer);
+  }, [refresh, watchStatus]));
 
   const submit = async (path, payload) => {
-    if (saving) return;
+    if (submitting.current) return;
+    submitting.current = true;
     setSaving(true);
     setError('');
     setNotice('');
@@ -53,6 +72,7 @@ export const TradingRewardScreen = () => {
       const response = requestError.response?.data;
       setError(Object.values(response?.errors ?? {})[0]?.[0] || response?.message || requestError.message || 'Request failed. Please try again.');
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -69,8 +89,6 @@ export const TradingRewardScreen = () => {
     });
   };
 
-  const reward = data?.reward;
-  const latest = reward?.withdrawals[0];
   const canWithdraw = reward && (!latest || latest.status === 'rejected');
 
   return (
@@ -141,7 +159,9 @@ export const TradingRewardScreen = () => {
         </View>
       ) : null}
       {data && !reward && !data.offer_available ? (
-        <Text style={styles.text}>No trading reward is currently available for your account.</Text>
+        <Text style={styles.text}>{data.real_account_status === 'pending'
+          ? 'Your real account is under review. The reward offer is currently unavailable.'
+          : 'No trading reward is currently available for your account.'}</Text>
       ) : null}
     </ScrollView>
   );
