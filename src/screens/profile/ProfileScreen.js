@@ -149,6 +149,13 @@ export const ProfileScreen = ({ navigation }) => {
     {
       title: 'Account & Security',
       items: [
+        {
+          icon: 'gift-outline',
+          label: 'Trading Rewards',
+          subtitle: 'Real account rewards and withdrawals',
+          screen: 'TradingReward',
+          color: '#D8B459',
+        },
         { 
           icon: 'account-circle', 
           label: 'Edit Profile Details', 

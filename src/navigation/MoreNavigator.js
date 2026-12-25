@@ -5,6 +5,7 @@ import { COLORS } from '../theme/darkTheme';
 import { TYPOGRAPHY } from '../theme/typography';
 import { MoreScreen } from '../screens/more/MoreScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
+import { TradingRewardScreen } from '../screens/profile/TradingRewardScreen';
 import { EditProfileScreen } from '../screens/profile/EditProfileScreen';
 import { ProfileOnboardingScreen } from '../screens/profile/ProfileOnboardingScreen';
 import { NotificationScreen } from '../screens/notifications/NotificationScreen';
@@ -35,6 +36,7 @@ export const MoreNavigator = () => (
   <Stack.Navigator initialRouteName="MoreHome" screenOptions={screenOptions}>
     <Stack.Screen name="MoreHome" component={MoreScreen} options={{ headerShown: false }} />
     <Stack.Screen name="Profile" component={ProfileScreen} options={{ headerShown: false }} />
+    <Stack.Screen name="TradingReward" component={TradingRewardScreen} options={{ title: 'Trading Rewards' }} />
     <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Edit Profile' }} />
     <Stack.Screen name="ProfileOnboarding" component={ProfileOnboardingScreen} options={{ headerShown: false }} />
     <Stack.Screen name="Notifications" component={NotificationScreen} options={{ headerShown: false }} />
