@@ -15,6 +15,7 @@ import { WebView } from '../../theme/WebView';
 import { useContentInsets } from '../../hooks/useContentInsets';
 import { fetchCourseDetail } from '../../store/educationSlice';
 import { useCurrency } from '../../context/CurrencyContext';
+import { lessonVideoHtml, lessonVideoSource } from '../../utils/lessonVideo';
 
 const { width } = Dimensions.get('window');
 
@@ -46,12 +47,16 @@ export const CourseDetailScreen = ({ route, navigation }) => {
   const { courseId } = route.params || {};
   const insets = useContentInsets();
   const dispatch = useDispatch();
-  const { currentCourse: course, isLoading } = useSelector(s => s.education);
+  const { currentCourse, isDetailLoading } = useSelector(s => s.education);
+  const course = String(currentCourse?.id) === String(courseId) ? currentCourse : null;
   const { formatAmount } = useCurrency();
 
   const [activeLesson, setActiveLesson] = useState(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [videoLoading, setVideoLoading] = useState(true);
+  const [videoError, setVideoError] = useState(false);
+  const [videoAttempt, setVideoAttempt] = useState(0);
+  const video = lessonVideoSource(activeLesson?.video_url);
 
   useEffect(() => {
     if (courseId) {
@@ -62,6 +67,7 @@ export const CourseDetailScreen = ({ route, navigation }) => {
   const openLessonPlayer = (lesson) => {
     setActiveLesson(lesson);
     setVideoLoading(true);
+    setVideoError(false);
     setModalVisible(true);
   };
 
@@ -86,62 +92,29 @@ export const CourseDetailScreen = ({ route, navigation }) => {
   const playNext = () => {
     const next = getNextLesson();
     if (next) {
-      setActiveLesson(next);
-      setVideoLoading(true);
+      openLessonPlayer(next);
     }
   };
 
   const playPrev = () => {
     const prev = getPrevLesson();
     if (prev) {
-      setActiveLesson(prev);
-      setVideoLoading(true);
+      openLessonPlayer(prev);
     }
   };
 
-  const generateVideoHtml = (url) => {
-    if (!url) return '';
-    const isDirectMp4 = url.match(/\.(mp4|webm|mov|m4v|ogg)(\?.*)?$/i) || url.includes('/storage/education/videos/');
-    const isYoutube = url.includes('youtube.com') || url.includes('youtu.be');
-
-    let videoContent = '';
-    if (isYoutube) {
-      let videoId = '';
-      if (url.includes('youtu.be/')) {
-        videoId = url.split('youtu.be/')[1]?.split('?')[0];
-      } else if (url.includes('v=')) {
-        videoId = url.split('v=')[1]?.split('&')[0];
-      } else if (url.includes('embed/')) {
-        videoId = url.split('embed/')[1]?.split('?')[0];
-      }
-      videoContent = `<iframe width="100%" height="100%" src="https://www.youtube.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="border:0;width:100%;height:100vh;"></iframe>`;
-    } else {
-      videoContent = `
-        <video controls autoplay playsinline style="width:100%;height:100vh;object-fit:contain;background:#000;">
-          <source src="${url}" type="video/mp4">
-          Your browser does not support video playback.
-        </video>
-      `;
-    }
-
-    return `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-          <style>
-            * { margin: 0; padding: 0; box-sizing: border-box; background: #000000; }
-            body, html { width: 100%; height: 100%; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #000; }
-          </style>
-        </head>
-        <body>
-          ${videoContent}
-        </body>
-      </html>
-    `;
+  const retryVideo = () => {
+    setVideoError(false);
+    setVideoLoading(true);
+    setVideoAttempt(attempt => attempt + 1);
   };
 
-  if (isLoading && !course) {
+  const failVideo = () => {
+    setVideoLoading(false);
+    setVideoError(true);
+  };
+
+  if (isDetailLoading && !course) {
     return (
       <View style={[styles.container, styles.center]}>
         <ActivityIndicator size="large" color={THEME.gold} />
@@ -193,11 +166,13 @@ export const CourseDetailScreen = ({ route, navigation }) => {
           <Text style={styles.title}>{course.title}</Text>
           
           <View style={styles.statsRow}>
+            {Number(course.estimated_hours) > 0 ? <>
             <View style={styles.statItem}>
               <Icon name="clock-outline" size={15} color={THEME.gold} style={{ marginRight: 5 }} />
-              <Text style={styles.statText}>{course.estimated_hours || 1} Hours</Text>
+              <Text style={styles.statText}>{course.estimated_hours} {Number(course.estimated_hours) === 1 ? 'Hour' : 'Hours'}</Text>
             </View>
             <Text style={styles.statDot}>•</Text>
+            </> : null}
             <View style={styles.statItem}>
               <Icon name="play-circle-outline" size={15} color={THEME.gold} style={{ marginRight: 5 }} />
               <Text style={styles.statText}>{lessons.length} {lessons.length === 1 ? 'Lesson' : 'Lessons'}</Text>
@@ -291,19 +266,33 @@ export const CourseDetailScreen = ({ route, navigation }) => {
 
           {/* Video Player Container */}
           <View style={styles.videoPlayerBox}>
-            {activeLesson?.video_url ? (
+            {videoError || (activeLesson?.video_url && !video) ? (
+              <View style={styles.noVideoPlaceholder}>
+                <Text style={styles.noVideoTitle}>Video couldn’t play</Text>
+                {video ? (
+                  <TouchableOpacity accessibilityRole="button" onPress={retryVideo} style={styles.backButton}>
+                    <Text style={styles.backButtonText}>Retry video</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            ) : video ? (
               <>
                 <WebView
-                  key={activeLesson.id}
+                  key={activeLesson.id + '-' + videoAttempt}
                   originWhitelist={['*']}
-                  source={{ html: generateVideoHtml(activeLesson.video_url) }}
+                  source={{ html: lessonVideoHtml(video) }}
                   style={styles.webView}
                   allowsFullscreenVideo={true}
                   allowsInlineMediaPlayback={true}
                   mediaPlaybackRequiresUserAction={false}
                   javaScriptEnabled={true}
                   domStorageEnabled={true}
-                  onLoadEnd={() => setVideoLoading(false)}
+                  onLoadEnd={() => { if (video.embedded) setVideoLoading(false); }}
+                  onError={failVideo}
+                  onMessage={({ nativeEvent }) => {
+                    if (nativeEvent.data === 'ready') setVideoLoading(false);
+                    if (nativeEvent.data === 'error') failVideo();
+                  }}
                 />
                 {videoLoading && (
                   <View style={styles.videoLoaderOverlay}>

@@ -77,7 +77,7 @@ export const EducationScreen = ({ navigation }) => {
     return courses.filter(course => {
       // Category filter
       if (selectedCategory !== 'all') {
-        if (course.category_id !== selectedCategory && course.category?.id !== selectedCategory) {
+        if (String(course.category_id ?? course.category?.id) !== String(selectedCategory)) {
           return false;
         }
       }
@@ -180,6 +180,7 @@ export const EducationScreen = ({ navigation }) => {
           { paddingTop: 12, paddingBottom: insets.bottom + 115 }
         ]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={THEME.gold} />}
       >
         <View style={styles.header}>
@@ -370,12 +371,14 @@ export const EducationScreen = ({ navigation }) => {
                 {/* Card Bottom Meta Footer */}
                 <View style={styles.cardFooter}>
                   <View style={styles.metaItems}>
+                    {Number(course.estimated_hours) > 0 ? <>
                     <View style={styles.metaItem}>
                       <Icon name="clock-outline" size={14} color={THEME.grey} style={{ marginRight: 4 }} />
-                      <Text style={styles.metaText}>{course.estimated_hours || 1}h total</Text>
+                      <Text style={styles.metaText}>{course.estimated_hours}h total</Text>
                     </View>
 
                     <Text style={styles.metaDot}>•</Text>
+                    </> : null}
 
                     <View style={styles.metaItem}>
                       <Icon name="play-circle-outline" size={14} color={THEME.gold} style={{ marginRight: 4 }} />
